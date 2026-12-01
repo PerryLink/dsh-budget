@@ -13,3 +13,4 @@ coverage/
 
 # Read-only upstream reference checkouts (see AGENTS.md)
 upstream/
+.tmp/
