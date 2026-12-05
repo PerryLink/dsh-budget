@@ -27,11 +27,9 @@
 dsh plugin --profile <name> add dsh-budget
 ```
 
-
 </div>
 
 ---
-
 
 **📖 生态实测知识库**（实测数据，不是营销）：[插件开发指南 · 选型实测数据 · 维护取舍判据](https://perrylink.github.io/dsh-plugin-guide/)。
 
@@ -46,7 +44,6 @@ DeepSeek Harness 的成本治理：预算、碳足迹与延迟，一个面板全
 ![dsh-budget 工作流图：请求 → 策略/复核 → 判定。](docs/assets/dsh-budget-flow.svg)
 
 *工作流概览：请求 → 策略/复核 → 判定。下面的示例使用实际命令面。*
-
 
 *同一次运行，动图版。*
 
@@ -85,7 +82,7 @@ measured 2026-10-05 · from the README's FROZEN maintenance table (npm weekly do
 
 | 方面 | 状态 |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.2.1-alpha.1`（GitHub tag，2026-09-24 已适配；peer 范围 `>=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0`）：alpha.2 目录价已内置进价目表，未定价模型以「未定价」呈现而非虚构估算；审计门继续抑制 `budget/alert`/`budget/block` 落盘（fail-closed 会话事件词表）。已于 2026-09-24 通过双尺子 typecheck 链与完整本地门禁核验；浏览器面板项为 人工·未测即未完成（维护者人工清单）。 |
+| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4`（GitHub tag，2026-12-05 已适配；peer 范围 `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.2.1-0 <0.3.0 \|\| >=0.2.2-0 <0.3.0 \|\| >=0.2.3-0 <0.3.0-0`）：alpha.2 目录价已内置进价目表，未定价模型以「未定价」呈现而非虚构估算；审计门继续抑制 `budget/alert`/`budget/block` 落盘（fail-closed 会话事件词表）。已于 2026-12-05 通过双尺子 typecheck 链与完整本地门禁核验；浏览器面板项为 人工·未测即未完成（维护者人工清单）。 |
 
 | 审计事件 | `0.1.2-rc.1` 之前的宿主上写入；在 `0.1.2-rc.1` 及以后抑制并记录降级原因（fail-closed 会话事件词表，无外部注册面） || Node | `^22.19.0 \|\| >=24.0.0` |
 | 界面 | Host + Web 客户端（设置页预算页签）；`/budget` 命令 |
@@ -224,7 +221,8 @@ usage: /budget [unblock session|daily|monthly | models]
 
 - 聚合为进程本地：harness 重启后用量清零（日/月桶从当前会话日志视图重建）。
 - `block`/`degrade` 依赖 `llm/stream` 瀑布；无此 seam 的构建无法阻断请求（告警仍有效）。
-- 内置价目会漂移；用 `config.prices` 覆盖条目。
+- 内置 DeepSeek token 价目采用官方 2026-11-13 的**峰值**价作为保守上界；空闲时段为峰值的一半，按空闲计费时可用 `config.prices` 覆盖。
+- 估算只覆盖 token。DeepSeek 的工具调用（联网搜索/抓取、文件解析/OCR、TTS、ASR）单独计费，不在估算内。
 - 宿主不提供 `reasoningTokens` 时，思考占比显示 `n/a`，不会伪造为 0%。
 
 ## 开发

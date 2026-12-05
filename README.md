@@ -11,6 +11,8 @@
 
 Know what every session costs — before it costs you.
 
+最近一次核验：DeepSeek Harness `dsh-v0.2.3-alpha.4`（2026-12-05）。
+
 [简体中文](README-zh.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3366CC?style=flat-square&labelColor=2B3245)](LICENSE)
@@ -49,7 +51,6 @@ dsh plugin --profile <name> add dsh-budget
 
 *English:* part of a 95 plugin family for DeepSeek Harness. If it is useful, **a star helps the next person find it** — nothing is gated behind it.
 
-
 ## What is dsh-budget?
 
 Cost governance for DeepSeek Harness: budgets, carbon, and latency in one panel.
@@ -62,8 +63,6 @@ Know what every session costs — before it costs you.
 </picture>
 
 *Structure: usage arrives after the fact on `session/event`; `checkBudgets` walks session → daily → monthly; the over-limit disposal ends on the `llm/stream` seam, where a blocked scope short-circuits the next call — a passed call returns as the next usage sample. The examples below use the real command surface.*
-
-
 
 ## Maintenance status: 🧊 FROZEN
 
@@ -226,7 +225,8 @@ All tunables are Schemastery `Config` fields (changeable from cordis.yml). `cord
 
 - Aggregation is process-local: usage resets when the harness restarts (per-day/per-month buckets rebuild from the current session log view).
 - `block`/`degrade` rely on the `llm/stream` waterfall; harness builds without that seam cannot block requests (alerts still work).
-- Built-in prices drift; override entries via `config.prices`.
+- Built-in DeepSeek token prices use the official 2026-11-13 **peak** rates as a conservative upper bound; off-peak is half. Override entries via `config.prices` if you bill off-peak.
+- The estimate covers tokens only. DeepSeek tool calls (web search/fetch, file parsing/OCR, TTS, ASR) are billed separately and are not included.
 - Hosts that do not report `reasoningTokens` show the thinking share as `n/a` rather than a fabricated 0%.
 
 ## Development
