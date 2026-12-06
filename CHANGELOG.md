@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.25] - 2026-11-14
+
+### Fixed
+
+- Republished the 2026-11-13 price update so the npm changelog no longer carries the staged-publish note. 0.4.23 and 0.4.24 are both published; 0.4.25 has no code change from 0.4.24.
+
+## [0.4.24] - 2026-11-14
+
+> 0.4.23 and 0.4.24 are both published. npm's staged publish flow returned 409 to the CLI while finalizing, so the first attempts looked failed; both versions are live and 0.4.24 is the latest. The code is unchanged from the price update below.
+
+### Changed
+
+- DeepSeek built-in prices now use the official 2026-11-13 peak rates as a conservative upper bound (`deepseek-flash` / its aliases and `deepseek-v4-pro`); off-peak is half and can be overridden via `config.prices`.
+- Documented that the estimate covers tokens only: DeepSeek web search/fetch, file parsing/OCR, TTS and ASR fees are separate and not included.
+
 ## [0.4.22] - 2026-11-05
 
 ### Changed
@@ -53,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 ## [Unreleased]
+
+- Compatibility: declare DeepSeek Harness 0.2.3-alpha.4 support (>=0.2.3-0 <0.3.0-0 in engines.dsh and every @deepseek-ai/dsh-* peer range) and refresh README verification stamps.
 
 ### Added
 
