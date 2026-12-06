@@ -14,6 +14,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 // Type-only: pulls the 'settings.section' SlotMap declaration into this
 // program so the tab registration typechecks against the real declaration.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 
 // The slots service face is read structurally: the published rc.2 client
 // faces type Context.slots, the current checkout does not (the deleted
