@@ -10,15 +10,26 @@
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { SessionId, buildSessionHeader, checkSessionLog } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { describe, expect, it } from 'vitest'
 import * as plugin from '../src/index.ts'
 
 /** Mount the plugin over a real session store and command runtime with a faked optional llm. */
 async function mount() {
+function createLiveSession(ctx: Context, id: SessionId) {
+  const data = new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot'))
+  const session = ctx.sessions.prepare(data, { mode: 'create' })
+  ctx.effect(function* () {
+    yield ctx.sessions.enter(session)
+    ctx.sessions.announce(session)
+  }, 'test: createLiveSession')
+  return session
+}
   const ctx = new Context()
   await ctx.plugin(SessionStore)
-  const session = ctx.sessions.create(SessionId('budget-lifecycle'))
+  const session = createLiveSession(ctx, SessionId('budget-lifecycle'))
   await ctx.plugin(CommandRuntime)
   ctx.provide('llm', {} as never)
   const fiber = await ctx.plugin(plugin as unknown as import('@deepseek-ai/cordis').Plugin, {})

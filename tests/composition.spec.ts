@@ -22,7 +22,11 @@ const builtEntry = join(repositoryRoot, 'lib', 'index.js')
 /** One cordis.yml: the real session row, then the plugin row with config. */
 function configFor(pluginRow: string, configLines: string[] = []): string {
   return [
-    "- name: '@deepseek-ai/dsh-session'",
+    '- id: session',
+    "  name: '@deepseek-ai/dsh-session-store'",
+    '- id: session-data-persisted',
+    "  name: '@deepseek-ai/dsh-session-data-persisted'",
+    "- name: '@deepseek-ai/dsh-session-projection'",
     `- name: ${JSON.stringify(pluginRow)}`,
     ...(configLines.length > 0 ? ['  config:', ...configLines.map(line => `    ${line}`)] : []),
     '',

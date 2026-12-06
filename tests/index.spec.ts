@@ -9,12 +9,24 @@
  */
 
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore, { SessionId, type Session, type SessionEventMap } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { SessionId, buildSessionHeader, checkSessionLog, type Session, type SessionEventMap } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import type { AssistantMessage, GenerateOptions, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { Plugin } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import { apply } from '../src/index.ts'
 import type { BudgetService } from '../src/service.ts'
+
+function createLiveSession(ctx: Context, id: SessionId): Session {
+  const data = new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot'))
+  const session = ctx.sessions.prepare(data, { mode: 'create' })
+  ctx.effect(function* () {
+    yield ctx.sessions.enter(session)
+    ctx.sessions.announce(session)
+  }, 'test: createLiveSession')
+  return session
+}
 
 async function mount(
   config: Record<string, unknown> = {},
@@ -22,7 +34,7 @@ async function mount(
 ): Promise<{ ctx: Context; session: Session; service: BudgetService; commands: Array<{ name: string }> }> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
-  const session = ctx.sessions.create(SessionId('budget-harness'))
+  const session = createLiveSession(ctx, SessionId('budget-harness'))
   session.append('turn/start', { turn: 1 })
   const commands: Array<{ name: string }> = []
   ctx.provide('commands', {
