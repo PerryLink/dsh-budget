@@ -72,18 +72,18 @@ export function checkBudgets(
     const state: ScopeDecision['state'] = used.costUsd >= cap ? 'over' : used.costUsd >= cap * config.warnRatio ? 'warn' : 'ok'
     decisions.push({ scope, capUsd: cap, usedUsd: used.costUsd, ratio, state })
 
+    // The over-limit policy is independent of the alert switch: silencing
+    // notifications must never disable the block/degrade enforcement.
+    if (state === 'over' && (config.overLimit === 'block' || config.overLimit === 'degrade')) {
+      const newlyBlocked = aggregator.blockScope(scope, sessionId)
+      if (newlyBlocked) hooks.onBlock(scope, degradationFor(config, aggregator, scope, sessionId))
+    }
+
     if (state === 'ok' || !config.alertsEnabled) continue
     const age = aggregator.lastAlertAge(scope, state, at)
     if (age < config.alertCooldownMs) continue
     aggregator.recordAlert({ scope, kind: state, at, usedUsd: used.costUsd, capUsd: cap })
     hooks.onAlert(decisions[decisions.length - 1]!)
-
-    if (state === 'over') {
-      if (config.overLimit === 'block' || config.overLimit === 'degrade') {
-        aggregator.blockScope(scope)
-        hooks.onBlock(scope, degradationFor(config, aggregator, scope))
-      }
-    }
   }
   return decisions
 }
@@ -116,13 +116,21 @@ export function warnThresholdReached(
   return false
 }
 
-/** The degradation pair for the current attribution, when configured. */
+/**
+ * The degradation pair for one session's current attribution, when configured.
+ *
+ * @param config - resolved plugin config.
+ * @param aggregator - the runtime aggregator.
+ * @param _scope - blocked scope (the map is model-based, not scope-based).
+ * @param sessionId - owning session, when known (falls back to the latest header).
+ */
 export function degradationFor(
   config: ResolvedConfig,
   aggregator: BudgetAggregator,
   _scope: 'session' | 'daily' | 'monthly',
+  sessionId?: string,
 ): Degradation | undefined {
-  const model = aggregator.attribution().model
+  const model = aggregator.attribution(sessionId).model
   if (model === '') return undefined
   const to = config.degradation[model]
   if (to === undefined || to === '') return undefined
@@ -164,6 +172,9 @@ export async function sendWebhook(
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
+        // Alerts carry spend figures; never follow a redirect to a host the
+        // user did not configure.
+        redirect: 'error',
         signal: controller.signal,
       })
       if (response.status < 200 || response.status >= 300) {

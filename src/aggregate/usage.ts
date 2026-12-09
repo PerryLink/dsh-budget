@@ -85,19 +85,78 @@ export interface AlertRecord {
 
 /** One day's aggregated usage in the per-day history. */
 export interface DayUsage {
-  /** UTC day key, `YYYY-MM-DD`. */
+  /** Local calendar day key (configured time zone), `YYYY-MM-DD`. */
   day: string
   usage: ScopeUsage
 }
 
-/** UTC day key, e.g. `2026-08-16`. */
-export function dayKey(timestamp: number): string {
-  return new Date(timestamp).toISOString().slice(0, 10)
+/** One local calendar date, in the configured time zone. */
+interface CalendarParts {
+  year: number
+  month: number
+  day: number
 }
 
-/** UTC month key, e.g. `2026-08`. */
-export function monthKey(timestamp: number): string {
-  return new Date(timestamp).toISOString().slice(0, 7)
+/** Cache one formatter per IANA time zone (local time uses Date getters). */
+const ZONE_FORMATTERS = new Map<string, Intl.DateTimeFormat>()
+
+/** Read the calendar date of one instant in a time zone (`local` = host zone). */
+function calendarParts(timestamp: number, timeZone: string): CalendarParts {
+  const date = new Date(timestamp)
+  if (timeZone === 'local' || timeZone === '') {
+    return { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() }
+  }
+  let formatter = ZONE_FORMATTERS.get(timeZone)
+  if (formatter === undefined) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+    ZONE_FORMATTERS.set(timeZone, formatter)
+  }
+  const parts = formatter.formatToParts(date)
+  const value = (type: 'year' | 'month' | 'day'): number => Number(parts.find(part => part.type === type)?.value)
+  return { year: value('year'), month: value('month'), day: value('day') }
+}
+
+/** Shift a calendar date by whole days (UTC arithmetic, so DST never skips or repeats a day). */
+function shiftCalendarDay(parts: CalendarParts, days: number): CalendarParts {
+  const shifted = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + days))
+  return { year: shifted.getUTCFullYear(), month: shifted.getUTCMonth() + 1, day: shifted.getUTCDate() }
+}
+
+/** Format one calendar date as `YYYY-MM-DD`. */
+function formatDay(parts: CalendarParts): string {
+  return `${String(parts.year).padStart(4, '0')}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`
+}
+
+/** Format one calendar date as `YYYY-MM`. */
+function formatMonth(parts: CalendarParts): string {
+  return `${String(parts.year).padStart(4, '0')}-${String(parts.month).padStart(2, '0')}`
+}
+
+/**
+ * Calendar day key in the configured time zone (default: host local time).
+ *
+ * @param timestamp - epoch milliseconds.
+ * @param timeZone - `local` or an IANA time zone name.
+ * @returns `YYYY-MM-DD` for the local calendar date.
+ */
+export function dayKey(timestamp: number, timeZone = 'local'): string {
+  return formatDay(calendarParts(timestamp, timeZone))
+}
+
+/**
+ * Calendar month key in the configured time zone (default: host local time).
+ *
+ * @param timestamp - epoch milliseconds.
+ * @param timeZone - `local` or an IANA time zone name.
+ * @returns `YYYY-MM` for the local calendar month.
+ */
+export function monthKey(timestamp: number, timeZone = 'local'): string {
+  return formatMonth(calendarParts(timestamp, timeZone))
 }
 
 /** Internal aggregation state. */
@@ -106,12 +165,21 @@ interface AggregatorState {
   days: Map<string, { total: ScopeUsage; models: Map<string, ModelUsage> }>
   months: Map<string, { total: ScopeUsage; models: Map<string, ModelUsage> }>
   latency: Map<string, number[]>
-  blockedScopes: Set<'session' | 'daily' | 'monthly'>
+  /** Global daily/monthly blocks (session blocks are keyed by session id). */
+  blockedScopes: Set<'daily' | 'monthly'>
+  /** Session ids whose session cap is blocked; '' = an unattributed fallback block. */
+  sessionBlocks: Set<string>
+  /** Calendar day the daily block was set on (a new day auto-lifts it). */
+  blockedDay: string | undefined
+  /** Calendar month the monthly block was set in (a new month auto-lifts it). */
+  blockedMonth: string | undefined
   alerts: AlertRecord[]
   lastAlertAt: Map<string, number>
-  /** Current provider/model attribution (latest request/header). */
+  /** Latest provider/model attribution (fallback for sessions without a header). */
   provider: string
   model: string
+  /** Per-session provider/model attribution (request/header keyed by session id). */
+  attributionBySession: Map<string, { provider: string; model: string }>
 }
 
 /** Everything the panel and the /budget command read (session-attributed via {@link BudgetAggregator.snapshotFor}). */
@@ -157,34 +225,64 @@ export class BudgetAggregator {
       months: new Map(),
       latency: new Map(),
       blockedScopes: new Set(),
+      sessionBlocks: new Set(),
+      blockedDay: undefined,
+      blockedMonth: undefined,
       alerts: [],
       lastAlertAt: new Map(),
       provider: '',
       model: '',
+      attributionBySession: new Map(),
     }
   }
 
   private readonly onUnpriced: ((provider: string, model: string) => void) | undefined
 
-  /** Update the current provider/model attribution from a request header. */
-  setAttribution(provider: string, model: string): void {
+  /**
+   * Update the provider/model attribution from a request header.
+   *
+   * @param provider - provider route from the header.
+   * @param model - model id from the header.
+   * @param sessionId - owning session, when known: stored per session so a
+   *   concurrent session's header cannot re-attribute this session's usage.
+   */
+  setAttribution(provider: string, model: string, sessionId?: string): void {
     this.state.provider = provider
     this.state.model = model
-  }
-
-  /** The current provider/model attribution (latest request header). */
-  attribution(): { provider: string; model: string } {
-    return { provider: this.state.provider, model: this.state.model }
+    if (sessionId !== undefined) this.state.attributionBySession.set(sessionId, { provider, model })
   }
 
   /**
-   * Record one usage payload against the current attribution. Unknown or
-   * zero usage is a no-op.
+   * The provider/model attribution for one session (or the latest header).
+   *
+   * @param sessionId - owning session; omitted = the latest observed header.
+   * @returns the attributed provider/model.
+   */
+  attribution(sessionId?: string): { provider: string; model: string } {
+    if (sessionId !== undefined && sessionId !== '') {
+      const perSession = this.state.attributionBySession.get(sessionId)
+      if (perSession !== undefined) return perSession
+    }
+    return { provider: this.state.provider, model: this.state.model }
+  }
+
+  /** Resolve the attribution for one usage record: explicit > session header > latest header. */
+  private attributionFor(sessionId: string, explicit: { provider: string; model: string } | undefined): { provider: string; model: string } {
+    if (explicit !== undefined && (explicit.provider !== '' || explicit.model !== '')) return explicit
+    return this.attribution(sessionId)
+  }
+
+  /**
+   * Record one usage payload against its own attribution. Unknown or zero
+   * usage is a no-op.
    *
    * @param sessionId - owning session id (string form).
    * @param usage - the token usage payload.
+   * @param attribution - the provider/model that produced this usage (for
+   *   example `assistant/message.message.source`); omitted falls back to the
+   *   session's latest request header, then to the latest header overall.
    */
-  recordUsage(sessionId: string, usage: TokenUsage): void {
+  recordUsage(sessionId: string, usage: TokenUsage, attribution?: { provider: string; model: string }): void {
     const input = usage.inputTokens
     const output = usage.outputTokens
     const cacheRead = usage.cacheReadTokens ?? 0
@@ -192,16 +290,17 @@ export class BudgetAggregator {
     const reasoning = usage.reasoningTokens
     if (input + output + cacheRead + cacheWrite <= 0) return
 
-    const resolvedPrice = priceFor(this.table, this.config.defaultPrice, this.state.provider, this.state.model)
+    const attributed = this.attributionFor(sessionId, attribution)
+    const resolvedPrice = priceFor(this.table, this.config.defaultPrice, attributed.provider, attributed.model)
     // The fallback object carries `priced:false` unless the user explicitly
     // priced unknown models: an unpriced model contributes ZERO cost (the
     // estimate would be a fabricated number) and surfaces as "cost unknown".
     const priced = resolvedPrice !== this.config.defaultPrice || this.config.defaultPrice.priced
     if (!priced) {
-      const key = `${this.state.provider}/${this.state.model}`
+      const key = `${attributed.provider}/${attributed.model}`
       if (!this.unpricedWarned.has(key)) {
         this.unpricedWarned.set(key, true)
-        this.onUnpriced?.(this.state.provider, this.state.model)
+        this.onUnpriced?.(attributed.provider, attributed.model)
       }
     }
     const cost = priced ? estimateUsageCost(resolvedPrice, input, output, cacheRead, cacheWrite) : null
@@ -225,15 +324,18 @@ export class BudgetAggregator {
     this.state.sessions.set(sessionId, session)
 
     const at = this.now()
-    const day = this.state.days.get(dayKey(at)) ?? { total: emptyUsage(), models: new Map() }
+    const timeZone = this.config.timezone
+    const dayKeyAt = dayKey(at, timeZone)
+    const day = this.state.days.get(dayKeyAt) ?? { total: emptyUsage(), models: new Map() }
     add(day.total)
-    this.addModel(day.models, input, output, cacheRead, cacheWrite, costUsd, carbon, priced, reasoning)
-    this.state.days.set(dayKey(at), day)
+    this.addModel(day.models, attributed, input, output, cacheRead, cacheWrite, costUsd, carbon, priced, reasoning)
+    this.state.days.set(dayKeyAt, day)
 
-    const month = this.state.months.get(monthKey(at)) ?? { total: emptyUsage(), models: new Map() }
+    const monthKeyAt = monthKey(at, timeZone)
+    const month = this.state.months.get(monthKeyAt) ?? { total: emptyUsage(), models: new Map() }
     add(month.total)
-    this.addModel(month.models, input, output, cacheRead, cacheWrite, costUsd, carbon, priced, reasoning)
-    this.state.months.set(monthKey(at), month)
+    this.addModel(month.models, attributed, input, output, cacheRead, cacheWrite, costUsd, carbon, priced, reasoning)
+    this.state.months.set(monthKeyAt, month)
   }
 
   /** Record one measured call duration for one model. */
@@ -248,6 +350,7 @@ export class BudgetAggregator {
   /** Merge one usage record into a per-model map. */
   private addModel(
     models: Map<string, ModelUsage>,
+    attribution: { provider: string; model: string },
     input: number,
     output: number,
     cacheRead: number,
@@ -257,9 +360,9 @@ export class BudgetAggregator {
     priced: boolean,
     reasoningTokens: number | undefined,
   ): void {
-    const model = this.state.model || 'unknown'
+    const model = attribution.model || 'unknown'
     const entry = models.get(model) ?? {
-      provider: this.state.provider || 'unknown',
+      provider: attribution.provider || 'unknown',
       model,
       inputTokens: 0,
       outputTokens: 0,
@@ -294,26 +397,29 @@ export class BudgetAggregator {
 
   /** Read today's usage. */
   todayUsage(): ScopeUsage {
-    return this.state.days.get(dayKey(this.now()))?.total ?? emptyUsage()
+    return this.state.days.get(dayKey(this.now(), this.config.timezone))?.total ?? emptyUsage()
   }
 
   /** Read this month's usage. */
   monthUsage(): ScopeUsage {
-    return this.state.months.get(monthKey(this.now()))?.total ?? emptyUsage()
+    return this.state.months.get(monthKey(this.now(), this.config.timezone))?.total ?? emptyUsage()
   }
 
   /**
-   * Per-day usage over the last `limit` days, oldest first, zero-filled for
-   * days with no recorded usage. Days are UTC keys derived from the injected
-   * clock, so a fixed test clock yields a stable series.
+   * Per-day usage over the last `limit` local calendar days, oldest first,
+   * zero-filled for days with no recorded usage. Keys are derived from the
+   * injected clock and the configured time zone, so a fixed test clock yields
+   * a stable series.
    *
    * @param limit - number of trailing days to return.
    */
   dayHistory(limit: number): DayUsage[] {
     const now = this.now()
+    const timeZone = this.config.timezone
+    const today = calendarParts(now, timeZone)
     const result: DayUsage[] = []
     for (let offset = limit - 1; offset >= 0; offset -= 1) {
-      const key = dayKey(now - offset * 86_400_000)
+      const key = formatDay(shiftCalendarDay(today, -offset))
       result.push({ day: key, usage: this.state.days.get(key)?.total ?? emptyUsage() })
     }
     return result
@@ -321,7 +427,7 @@ export class BudgetAggregator {
 
   /** Per-model usage (today) with latency percentiles, sorted by cost. */
   modelUsage(): ModelUsage[] {
-    const day = this.state.days.get(dayKey(this.now()))
+    const day = this.state.days.get(dayKey(this.now(), this.config.timezone))
     const list = [...(day?.models.values() ?? [])]
     for (const entry of list) {
       const window = this.state.latency.get(entry.model) ?? []
@@ -344,19 +450,104 @@ export class BudgetAggregator {
     return last === undefined ? Number.POSITIVE_INFINITY : at - last
   }
 
-  /** The current blocked scopes (budget crosses that the user has not lifted). */
+  /** Drop daily/monthly blocks whose calendar period has rolled over. */
+  private refreshBlocks(): void {
+    if (this.state.blockedScopes.size === 0) return
+    const now = this.now()
+    const timeZone = this.config.timezone
+    if (this.state.blockedScopes.has('daily') && this.state.blockedDay !== dayKey(now, timeZone)) {
+      this.state.blockedScopes.delete('daily')
+      this.state.blockedDay = undefined
+    }
+    if (this.state.blockedScopes.has('monthly') && this.state.blockedMonth !== monthKey(now, timeZone)) {
+      this.state.blockedScopes.delete('monthly')
+      this.state.blockedMonth = undefined
+    }
+  }
+
+  /** Whether one session is blocked by its session-scoped cap. */
+  private sessionBlocked(sessionId: string): boolean {
+    return this.state.sessionBlocks.has(sessionId) || this.state.sessionBlocks.has('')
+  }
+
+  /**
+   * The union of currently active blocked scopes (any session's session block
+   * included). Per-request decisions should use {@link blockedScopesFor}.
+   */
   get blockedScopes(): readonly ('session' | 'daily' | 'monthly')[] {
-    return [...this.state.blockedScopes]
+    this.refreshBlocks()
+    const scopes: Array<'session' | 'daily' | 'monthly'> = []
+    if (this.state.sessionBlocks.size > 0) scopes.push('session')
+    if (this.state.blockedScopes.has('daily')) scopes.push('daily')
+    if (this.state.blockedScopes.has('monthly')) scopes.push('monthly')
+    return scopes
   }
 
-  /** Mark one scope blocked (over-limit with block/degrade policy). */
-  blockScope(scope: 'session' | 'daily' | 'monthly'): void {
+  /**
+   * The blocked scopes that apply to one session: its own session block plus
+   * the global daily/monthly blocks. Another session's session block does not
+   * leak here.
+   */
+  blockedScopesFor(sessionId: string): readonly ('session' | 'daily' | 'monthly')[] {
+    this.refreshBlocks()
+    const scopes: Array<'session' | 'daily' | 'monthly'> = []
+    if (this.sessionBlocked(sessionId)) scopes.push('session')
+    if (this.state.blockedScopes.has('daily')) scopes.push('daily')
+    if (this.state.blockedScopes.has('monthly')) scopes.push('monthly')
+    return scopes
+  }
+
+  /** Whether any block applies to one session. */
+  isBlocked(sessionId: string): boolean {
+    return this.blockedScopesFor(sessionId).length > 0
+  }
+
+  /**
+   * Mark one scope blocked (over-limit with block/degrade policy).
+   *
+   * @param scope - blocked scope.
+   * @param sessionId - owning session for the `session` scope.
+   * @returns true when this call transitioned the scope into blocked (false
+   *   when it was already blocked).
+   */
+  blockScope(scope: 'session' | 'daily' | 'monthly', sessionId?: string): boolean {
+    this.refreshBlocks()
+    if (scope === 'session') {
+      const key = sessionId ?? ''
+      if (this.state.sessionBlocks.has(key)) return false
+      this.state.sessionBlocks.add(key)
+      return true
+    }
+    if (this.state.blockedScopes.has(scope)) return false
     this.state.blockedScopes.add(scope)
+    const now = this.now()
+    if (scope === 'daily') this.state.blockedDay = dayKey(now, this.config.timezone)
+    else this.state.blockedMonth = monthKey(now, this.config.timezone)
+    return true
   }
 
-  /** Lift a block (user confirmation through /budget unblock or the panel). */
-  unblockScope(scope: 'session' | 'daily' | 'monthly'): void {
+  /**
+   * Lift a block (user confirmation through /budget unblock or the panel).
+   *
+   * @param scope - scope to lift.
+   * @param sessionId - session to lift for the `session` scope; omitted lifts
+   *   every session block.
+   */
+  unblockScope(scope: 'session' | 'daily' | 'monthly', sessionId?: string): void {
+    if (scope === 'session') {
+      if (sessionId === undefined) {
+        this.state.sessionBlocks.clear()
+      } else {
+        this.state.sessionBlocks.delete(sessionId)
+        // The '' entry is the unattributed fallback block; lifting a session
+        // block must not leave that fallback blocking the same request.
+        this.state.sessionBlocks.delete('')
+      }
+      return
+    }
     this.state.blockedScopes.delete(scope)
+    if (scope === 'daily') this.state.blockedDay = undefined
+    else this.state.blockedMonth = undefined
   }
 
   /**
@@ -373,7 +564,7 @@ export class BudgetAggregator {
       thisMonth: this.monthUsage(),
       models: this.modelUsage(),
       alerts: [...this.state.alerts],
-      blockedScopes: this.blockedScopes,
+      blockedScopes: this.blockedScopesFor(sessionId),
       days: this.dayHistory(this.config.historyDays),
     }
   }

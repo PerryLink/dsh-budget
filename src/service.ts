@@ -148,9 +148,17 @@ export class BudgetService extends TypertRemoteService {
     return this.status()
   }
 
-  /** Lift one blocked scope and return the refreshed snapshot. */
-  unblock(scope: BudgetScope): BudgetStatus {
-    this.bindings.aggregator.unblockScope(scope)
+  /**
+   * Lift one blocked scope and return the refreshed snapshot.
+   *
+   * @param scope - scope to lift.
+   * @param sessionId - owning session for a session-scoped block; omitted uses
+   *   the service's current session (and lifts every session block when none
+   *   is attributed yet).
+   */
+  unblock(scope: BudgetScope, sessionId?: string): BudgetStatus {
+    const id = sessionId ?? this.bindings.sessionId()
+    this.bindings.aggregator.unblockScope(scope, scope === 'session' && id !== '' ? id : undefined)
     this.bindings.onUnblock?.(scope)
     return this.status()
   }
