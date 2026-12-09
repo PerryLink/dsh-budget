@@ -66,7 +66,7 @@ export interface AlertLine {
 
 /** One day's usage in the per-day curve. */
 export interface DayLine {
-  /** UTC day key, `YYYY-MM-DD`. */
+  /** Configured-time-zone calendar day key, `YYYY-MM-DD`. */
   day: string
   costUsd: number
   tokens: number

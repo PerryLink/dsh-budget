@@ -136,7 +136,7 @@ export function budgetCommand(service: BudgetService, language: BudgetCommandLan
         if (scope !== 'session' && scope !== 'daily' && scope !== 'monthly') {
           return { kind: 'error', text: messages.unknownScope(scope) }
         }
-        const status = service.unblock(scope)
+        const status = service.unblock(scope, sessionId)
         return { kind: 'success', text: `${messages.unblocked(scope)}\n${renderBudgetOverview(status, messages)}` }
       }
       const status = service.status(sessionId)

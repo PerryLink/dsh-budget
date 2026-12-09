@@ -78,6 +78,32 @@ describe('checkBudgets', () => {
     const { sink } = run({ alertsEnabled: false, warnRatio: 0.01 }, { inputTokens: 32_000_000 })
     expect(sink.alerts.length).toBe(0)
   })
+
+  it('still blocks when alerts are disabled (the switch only silences notifications)', () => {
+    const { decisions, sink, aggregator } = run(
+      { alertsEnabled: false, overLimit: 'block', warnRatio: 0.8 },
+      { inputTokens: 40_000_000 }, // ~10.8 USD > 10 USD session cap
+    )
+    expect(decisions[0]?.state).toBe('over')
+    expect(sink.alerts).toHaveLength(0)
+    expect(sink.blocks).toHaveLength(1)
+    expect(aggregator.blockedScopesFor('s1')).toContain('session')
+    // The block is session-scoped: another session stays unblocked.
+    expect(aggregator.blockedScopesFor('s2')).toEqual([])
+  })
+
+  it('alerts and blocks only once while the over state persists', () => {
+    const resolved = resolveConfig({ budgets: { session: 10 }, overLimit: 'block', warnRatio: 0.8 } as never)
+    const aggregator = new BudgetAggregator(resolved, () => FIXED_NOW)
+    const sink: Sink = { alerts: [], blocks: [] }
+    aggregator.setAttribution('deepseek', 'deepseek-chat', 's1')
+    aggregator.recordUsage('s1', { inputTokens: 40_000_000, outputTokens: 0 })
+    const hooks = { onAlert: (decision: ScopeDecision) => { sink.alerts.push(decision) }, onBlock: (scope: 'session' | 'daily' | 'monthly', degradation: { from: string; to: string } | undefined) => { sink.blocks.push({ scope, degradation }) } }
+    checkBudgets(resolved, aggregator, 's1', hooks, FIXED_NOW)
+    checkBudgets(resolved, aggregator, 's1', hooks, FIXED_NOW + 30_000) // inside the 1h cooldown
+    expect(sink.alerts).toHaveLength(1)
+    expect(sink.blocks).toHaveLength(1)
+  })
 })
 
 describe('warnThresholdReached', () => {

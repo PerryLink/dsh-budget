@@ -133,6 +133,8 @@ dsh --profile web --dump-config | grep -A2 'id: budget'
 - **tarball 通道**：在本仓库执行 `pnpm pack`，然后 `dsh plugin --profile web add ./dsh-budget-<version>.tgz`。
 - **卸载**：`dsh plugin --profile web remove dsh-budget`。
 
+> **版本说明（2026-12-09）**：npm 当前为 `0.4.29`，`main` 已为 `0.4.30` 并包含本轮治理修复（告警与阻断拆分、未知模型回退价、按会话归属与阻断）。两个渠道会在下一次发布（0.4.30）收敛，期间可先用 git 通道。
+
 > 如果 pnpm 对本包报 `ERR_PNPM_IGNORED_BUILDS`（esbuild 的平台二进制无害校验），在你的 `pnpm-workspace.yaml` 中加入 `allowBuilds: { esbuild: true }` —— `dsh` CLI 会打印确切片段。
 
 ### 示例
@@ -186,15 +188,15 @@ usage: /budget [unblock session|daily|monthly | models]
 | 键 | 默认值 | 含义 |
 |---|---|---|
 | `prices` | `{}` | 每模型 USD/百万 token 价格，合并覆盖内置价目表 |
-| `defaultPrice` | 未定价信号（`priced: false`，数字为零） | 两表均无该模型时的回退：默认对记账贡献 0 并显示「未定价」；设置数字并加 `priced: true` 可为未知模型显式定价 |
+| `defaultPrice` | 代码默认是未定价信号（`priced: false`，数字为零）；出厂 `cordis.patch.yml` 设为 `{input: 1.0, output: 3.0, priced: true}` | 两表均无该模型时的回退：不加 `priced: true` 时对记账贡献 0 并显示「未定价」；出厂 patch 让未知模型按输入 1.0 / 输出 3.0 USD/百万 token 计费 |
 | `budgets.session` / `daily` / `monthly` | `10` / `50` / `500` | 各作用域 USD 预算上限；缺省表示不限 |
 | `warnRatio` | `0.8` | 用量达到上限该比例时告警（0..1） |
 | `overLimit` | `alert` | 超限后策略：`alert` / `block` / `degrade` |
 | `degradation` | `{}` | 模型 id → 同厂商更便宜模型 id 的映射 |
 | `degradeThinking` | `true` | 达到 `warnRatio` 且尚未硬阻断时，向 DeepSeek 请求发送 `reasoningEffort: 'off'` 以延缓预算消耗；硬阻断语义不变 |
-| `webhookUrl` | *(无)* | 可选阈值告警 webhook URL（POST JSON） |
+| `webhookUrl` | *(无)* | 可选 HTTPS 阈值告警 webhook URL（POST JSON）；不跟随重定向 |
 | `webhookTimeoutMs` | `5000` | webhook 请求超时 |
-| `alertsEnabled` | `true` | 阈值告警总开关 |
+| `alertsEnabled` | `true` | 阈值告警总开关；关闭后超限 `block` / `degrade` 仍会执行 |
 | `alertCooldownMs` | `3600000` | 同一作用域两次告警的最小间隔（ms） |
 | `desktopNotifications` | `false` | 页签打开时的浏览器桌面通知 |
 | `refreshIntervalMs` | `5000` | 设置页签轮询间隔 |
@@ -203,6 +205,7 @@ usage: /budget [unblock session|daily|monthly | models]
 | `currency` | `{code: USD, rate: 1.0, decimals: 2}` | 展示货币（成本以 USD 计算，仅展示换算） |
 | `outputLanguage` | `en` | `/budget` 输出语言：`en` / `zh` |
 | `historyDays` | `30` | 面板快照保留的按天用量历史天数 |
+| `timezone` | `local` | 日/月桶与阻断翻页所用的日历时区：`local`（宿主本地）或 IANA 名称（如 `Asia/Shanghai`） |
 | `persistence.enabled` / `intervalMs` | `true` / `10000` | 日/月用量跨重启持久化（storage 域）；域缺失时降级为进程内聚合 |
 
 ## 工具与界面

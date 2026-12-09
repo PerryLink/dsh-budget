@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.30] - 2026-12-09
+
+### Fixed
+
+- **Alert switch no longer disables enforcement.** `alertsEnabled: false` now only silences threshold notifications; the `overLimit: block` / `degrade` disposition still runs and still short-circuits `llm/stream`. The block hook fires once per newly blocked scope, not on every re-check.
+- **Unknown models are billed by the shipped default.** `cordis.patch.yml` now spells `defaultPrice` with explicit `priced: true`, so Schemastery normalization can no longer default it to `priced: false` and zero the 1.0/3.0 USD fallback: an unknown model at 1M input + 1M output costs 4.00 USD.
+- **Concurrent sessions keep their own model.** Usage is priced from the producing `assistant/message` source, with a per-session `request/header` fallback instead of the latest global header. A session's chat usage can no longer be priced as another session's reasoner.
+- **Session caps block only their own session**, and daily/monthly blocks lift automatically when the configured calendar day or month rolls over.
+- **Daily/monthly buckets use the configured calendar time zone.** The new `timezone` setting defaults to host local time (`local`) and accepts an IANA name; the UTC-midnight cut is gone.
+- **Webhook alerts refuse redirects** (`redirect: 'error'`) and the README now asks for an HTTPS endpoint.
+
+### Changed
+
+- `package.json` is bumped to 0.4.30, one patch ahead of the published npm `0.4.29`; the README notes that the two channels converge at the next publish.
+
 ## [0.4.25] - 2026-11-14
 
 ### Fixed

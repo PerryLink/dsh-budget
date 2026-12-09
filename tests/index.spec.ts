@@ -58,11 +58,11 @@ function reachWarn(session: Session): void {
 }
 
 /** One assistant/message payload with the required surface intent. */
-function appendMessage(session: Session, usage: TokenUsage): void {
+function appendMessage(session: Session, usage: TokenUsage, model = 'deepseek-flash'): void {
   const message = {
     role: 'assistant',
     content: [{ type: 'text', text: 'ok' }],
-    source: { kind: 'model', provider: 'deepseek', model: 'deepseek-flash' },
+    source: { kind: 'model', provider: 'deepseek', model },
     id: 'test-message-id',
   } as unknown as AssistantMessage
   session.append(
@@ -70,6 +70,27 @@ function appendMessage(session: Session, usage: TokenUsage): void {
     { turn: 1, step: 1, message, usage, stream: [] } as unknown as SessionEventMap['assistant/message'],
     { surfaceOp: 'append' },
   )
+}
+
+/** Drain one waterfall call; `reached` is false when a listener short-circuited it. */
+async function drain(ctx: Context, options: Record<string, unknown>): Promise<{ chunks: StreamChunk[]; reached: boolean }> {
+  let reached = false
+  const chunks: StreamChunk[] = []
+  for await (const chunk of ctx.waterfall('llm/stream', options as never, () => {
+    reached = true
+    return (async function* (): AsyncGenerator<StreamChunk> {
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })()
+  })) {
+    chunks.push(chunk)
+  }
+  return { chunks, reached }
+}
+
+/** The error-finish code of one stream, when it ended with an error. */
+function failureCode(chunks: StreamChunk[]): string | undefined {
+  const finish = chunks.find((chunk): chunk is Extract<StreamChunk, { type: 'finish' }> => chunk.type === 'finish')
+  return finish?.reason.kind === 'error' ? finish.reason.failure.code : undefined
 }
 
 describe('dsh-budget assembly', () => {
@@ -85,6 +106,43 @@ describe('dsh-budget assembly', () => {
     expect(status.refreshIntervalMs).toBe(5_000)
     expect(status.days).toHaveLength(30)
     expect(status.days[status.days.length - 1]?.costUsd).toBeCloseTo(0.28 + 0.112)
+  })
+
+  it('attributes interleaved sessions to the model that produced each message', async () => {
+    const { ctx, session } = await mount()
+    const other = createLiveSession(ctx, SessionId('budget-harness-other'))
+    session.append('request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-chat' } }, reason: 'initial' })
+    other.append('request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-reasoner' } }, reason: 'initial' })
+    // Interleave: A's message lands after B's header (the old global-attribution race).
+    appendMessage(session, { inputTokens: 1_000_000, outputTokens: 1_000_000 }, 'deepseek-chat')
+    appendMessage(other, { inputTokens: 1_000_000, outputTokens: 1_000_000 }, 'deepseek-reasoner')
+    const service = ctx.get('budget') as BudgetService
+    const a = service.status(String(session.id))
+    const b = service.status(String(other.id))
+    expect(a.scopes[0]?.usedUsd).toBeCloseTo(1.37) // deepseek-chat 0.27 + 1.10
+    expect(b.scopes[0]?.usedUsd).toBeCloseTo(2.74) // deepseek-reasoner 0.55 + 2.19
+    expect(a.models.find(model => model.model === 'deepseek-chat')?.costUsd).toBeCloseTo(1.37)
+    expect(b.models.find(model => model.model === 'deepseek-reasoner')?.costUsd).toBeCloseTo(2.74)
+  })
+
+  it('still blocks the stream when alerts are disabled', async () => {
+    const { ctx, session } = await mount({ budgets: { session: 0.1, daily: 100, monthly: 1000 }, overLimit: 'block', warnRatio: 0.8, alertsEnabled: false })
+    session.append('request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-flash' } }, reason: 'initial' })
+    appendMessage(session, { inputTokens: 1_000_000, outputTokens: 0 }) // 0.28 USD > 0.1 cap
+    const { chunks, reached } = await drain(ctx, { provider: 'deepseek-official', model: 'deepseek-flash', reasoningEffort: 'high' })
+    expect(reached).toBe(false)
+    expect(failureCode(chunks)).toBe('BUDGET_BLOCKED')
+  })
+
+  it('blocks only the session that crossed its own cap', async () => {
+    const { ctx, session } = await mount({ budgets: { session: 0.1, daily: 100, monthly: 1000 }, overLimit: 'block', warnRatio: 0.8 })
+    const other = createLiveSession(ctx, SessionId('budget-harness-other'))
+    session.append('request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-flash' } }, reason: 'initial' })
+    appendMessage(session, { inputTokens: 1_000_000, outputTokens: 0 }) // 0.28 USD > 0.1 cap on A only
+    const blocked = await drain(ctx, { provider: 'deepseek-official', model: 'deepseek-flash', sessionId: session.id })
+    const passed = await drain(ctx, { provider: 'deepseek-official', model: 'deepseek-flash', sessionId: other.id })
+    expect(blocked.reached).toBe(false)
+    expect(passed.reached).toBe(true)
   })
 
   it('registers the /budget command', async () => {
@@ -103,9 +161,7 @@ describe('dsh-budget assembly', () => {
     })())) {
       chunks.push(chunk)
     }
-    const finish = chunks.find((chunk): chunk is Extract<StreamChunk, { type: 'finish' }> => chunk.type === 'finish')
-    expect(finish?.reason.kind).toBe('error')
-    expect((finish?.reason as { failure?: { code?: string } }).failure?.code).toBe('BUDGET_BLOCKED')
+    expect(failureCode(chunks)).toBe('BUDGET_BLOCKED')
     const text = chunks.filter((chunk): chunk is Extract<StreamChunk, { type: 'text-delta' }> => chunk.type === 'text-delta').map(chunk => chunk.text).join('')
     expect(text).toContain('budget blocked')
     // The hard block is unchanged: it claims the stream without rewriting the request.

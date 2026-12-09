@@ -16,8 +16,10 @@
         # Keys are model ids ("deepseek-chat", "gpt-4o", ...); each entry
         # supports input/output and optional cacheRead/cacheWrite prices.
         prices: {}
-        # Fallback price for models absent from both tables.
-        defaultPrice: { input: 1.0, output: 3.0 }
+        # Fallback price for models absent from both tables. priced: true is
+        # required: the schema defaults an omitted `priced` to false and
+        # resolveConfig then zeroes these numbers (unknown models would bill 0).
+        defaultPrice: { input: 1.0, output: 3.0, priced: true }
         # Budget caps in USD per scope; omit a scope for unlimited.
         budgets:
           session: 10
@@ -44,7 +46,8 @@
         # Webhook request timeout in milliseconds.
         webhookTimeoutMs: 5000
         # Master switch for threshold alerts; the Settings tab can override
-        # this at runtime until the plugin reloads.
+        # this at runtime until the plugin reloads. This switch only controls
+        # notifications — overLimit block/degrade enforcement still runs.
         alertsEnabled: true
         # Minimum milliseconds between two alerts of the same scope.
         alertCooldownMs: 3600000
@@ -74,6 +77,10 @@
         currency: { code: USD, rate: 1.0, decimals: 2 }
         # /budget command output language: en | zh.
         outputLanguage: en
+        # Calendar time zone for the daily/monthly buckets: "local" (host time)
+        # or an IANA name such as "Asia/Shanghai". A daily block lifts itself
+        # when this zone's calendar day rolls over.
+        timezone: local
         # Days of per-day usage history kept in the panel snapshot.
         historyDays: 30
         # Durable day/month persistence across restarts (storage domain).

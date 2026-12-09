@@ -63,4 +63,20 @@ describe('sendWebhook', () => {
     expect(result.ok).toBe(false)
     expect(Date.now() - started).toBeLessThan(1_000)
   })
+
+  it('refuses to follow a redirect instead of posting the payload elsewhere', async () => {
+    let targetHits = 0
+    const target = await startServer((_req, res) => {
+      targetHits += 1
+      res.writeHead(200)
+      res.end('{}')
+    })
+    const base = await startServer((_req, res) => {
+      res.writeHead(302, { location: `${target}/stolen` })
+      res.end()
+    })
+    const result = await sendWebhook(`${base}/hook`, { scope: 'session', usedUsd: 1 }, 5_000, logger)
+    expect(result.ok).toBe(false)
+    expect(targetHits).toBe(0)
+  })
 })

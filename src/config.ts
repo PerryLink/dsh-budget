@@ -83,6 +83,8 @@ export interface Config {
   outputLanguage?: 'en' | 'zh'
   /** Days of per-day usage history kept in the panel snapshot. */
   historyDays?: number
+  /** Calendar time zone for daily/monthly buckets: `local` or an IANA name. */
+  timezone?: string
   /** Durable daily/monthly persistence across restarts. */
   persistence?: PersistenceConfig
 }
@@ -107,6 +109,7 @@ export interface ResolvedConfig {
   readonly currency: { code: string; rate: number; decimals: number }
   readonly outputLanguage: 'en' | 'zh'
   readonly historyDays: number
+  readonly timezone: string
   readonly persistence: { enabled: boolean; intervalMs: number }
 }
 
@@ -160,6 +163,7 @@ export const Config: z<Config> = z.object({
   }).default({ code: 'USD', rate: 1.0, decimals: 2 }),
   outputLanguage: z.union(['en', 'zh']).default('en'),
   historyDays: z.number().min(1).max(365).default(30),
+  timezone: z.string().default('local'),
   persistence: z.object({
     enabled: z.boolean().default(true),
     intervalMs: z.number().min(1_000).max(300_000).default(10_000),
@@ -268,6 +272,17 @@ export function resolveConfig(config: Config | undefined): ResolvedConfig {
   const historyDays = config?.historyDays ?? 30
   if (!Number.isInteger(historyDays) || historyDays < 1 || historyDays > 365) invalid('historyDays', 'must be an integer in [1, 365]')
 
+  const rawTimezone = config?.timezone ?? 'local'
+  if (typeof rawTimezone !== 'string' || rawTimezone.trim() === '') invalid('timezone', 'must be "local" or an IANA time zone name')
+  const timezone = rawTimezone.trim()
+  if (timezone !== 'local') {
+    try {
+      new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(0)
+    } catch {
+      invalid('timezone', 'must be "local" or a valid IANA time zone name')
+    }
+  }
+
   const persistenceEnabled = config?.persistence?.enabled ?? true
   if (typeof persistenceEnabled !== 'boolean') invalid('persistence.enabled', 'must be a boolean')
   const persistenceIntervalMs = config?.persistence?.intervalMs ?? 10_000
@@ -294,6 +309,7 @@ export function resolveConfig(config: Config | undefined): ResolvedConfig {
     currency: Object.freeze({ code: currencyCode, rate: currencyRate, decimals: currencyDecimals }),
     outputLanguage,
     historyDays,
+    timezone,
     persistence: Object.freeze({ enabled: persistenceEnabled, intervalMs: persistenceIntervalMs }),
   })
 }

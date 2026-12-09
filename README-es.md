@@ -51,6 +51,8 @@ dsh plugin --profile <name> add dsh-budget
 - **Canal tarball**: `pnpm pack` en este repositorio y luego `dsh plugin --profile web add ./dsh-budget-<version>.tgz`.
 - **Desinstalar**: `dsh plugin --profile web remove dsh-budget`.
 
+> **Nota de versión (2026-12-09):** npm sirve `0.4.29`, mientras que `main` ya es `0.4.30` con las correcciones de gobernanza de esta ronda (separación alerta/bloqueo, respaldo de precio para modelos desconocidos, atribución y bloqueo por sesión). Ambos canales convergen en la próxima publicación (0.4.30); mientras tanto usa el canal git.
+
 > Si pnpm informa `ERR_PNPM_IGNORED_BUILDS` para este paquete (la validación inofensiva del binario de plataforma de esbuild), añade `allowBuilds: { esbuild: true }` a tu `pnpm-workspace.yaml` — el CLI `dsh` imprime el fragmento exacto.
 
 ## What is dsh-budget?
@@ -182,15 +184,15 @@ Todos los ajustes son campos `Config` de Schemastery (modificables desde cordis.
 | Clave | Por defecto | Significado |
 |---|---|---|
 | `prices` | `{}` | Precios USD por 1M tokens por modelo, fusionados sobre la tabla integrada |
-| `defaultPrice` | señal sin precio (`priced: false`, números en cero) | Respaldo para modelos ausentes de ambas tablas: por defecto contribuye 0 a la contabilidad y se muestra como "sin precio"; defina números con `priced: true` para fijar precios explícitos |
+| `defaultPrice` | señal sin precio en el código (`priced: false`, números en cero); el `cordis.patch.yml` incluido define `{input: 1.0, output: 3.0, priced: true}` | Respaldo para modelos ausentes de ambas tablas. Sin `priced: true` contribuye 0 y se muestra como "sin precio"; el patch incluido factura los modelos desconocidos a 1.0 USD/1M de entrada y 3.0 USD/1M de salida |
 | `budgets.session` / `daily` / `monthly` | `10` / `50` / `500` | Límites de presupuesto USD por ámbito; omitir para ilimitado |
 | `warnRatio` | `0.8` | Alertar cuando el uso alcance esta fracción del límite (0..1) |
 | `overLimit` | `alert` | `alert` / `block` / `degrade` tras cruzar un límite |
 | `degradation` | `{}` | Id de modelo → id de modelo más barato del mismo proveedor |
 | `degradeThinking` | `true` | Por encima de `warnRatio` (y antes de un bloqueo), envía las solicitudes DeepSeek con `reasoningEffort: 'off'` para frenar el gasto; la semántica del bloqueo duro no cambia |
-| `webhookUrl` | *(ninguna)* | URL opcional de webhook para alertas de umbral (POST JSON) |
+| `webhookUrl` | *(ninguna)* | URL HTTPS opcional de webhook para alertas de umbral (POST JSON); no sigue redirecciones |
 | `webhookTimeoutMs` | `5000` | Tiempo de espera de la solicitud webhook |
-| `alertsEnabled` | `true` | Interruptor maestro de alertas de umbral |
+| `alertsEnabled` | `true` | Interruptor maestro de alertas de umbral; `block` / `degrade` por exceso se siguen aplicando aunque esté desactivado |
 | `alertCooldownMs` | `3600000` | Mínimo ms entre dos alertas del mismo ámbito |
 | `desktopNotifications` | `false` | Notificaciones de escritorio del navegador con la pestaña abierta |
 | `refreshIntervalMs` | `5000` | Intervalo de sondeo de la pestaña |
@@ -199,6 +201,7 @@ Todos los ajustes son campos `Config` de Schemastery (modificables desde cordis.
 | `currency` | `{code: USD, rate: 1.0, decimals: 2}` | Moneda de visualización (los costos se calculan en USD) |
 | `outputLanguage` | `en` | Idioma de salida de `/budget`: `en` / `zh` |
 | `historyDays` | `30` | Días de historial de uso diario en la instantánea |
+| `timezone` | `local` | Zona horaria de calendario para los ámbitos diario/mensual y su desbloqueo: `local` (hora del host) o un nombre IANA como `Asia/Shanghai` |
 | `persistence.enabled` / `intervalMs` | `true` / `10000` | Persistencia duradera diaria/mensual entre reinicios (dominio de almacenamiento); degrada a en-memoria si falta el dominio |
 
 ## Herramientas y superficies

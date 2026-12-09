@@ -43,6 +43,8 @@ dsh plugin --profile <name> add dsh-budget
 - **tarball channel**: `pnpm pack` in this repo, then `dsh plugin --profile web add ./dsh-budget-<version>.tgz`.
 - **uninstall**: `dsh plugin --profile web remove dsh-budget`.
 
+> **Version note (2026-12-09):** npm serves `0.4.29`, while `main` now names `0.4.30` and carries the governance fixes from this round (alert/block split, priced unknown-model fallback, per-session attribution and blocking). The npm and git channels converge at the next publish (0.4.30); use the git channel in the meantime.
+
 > If pnpm reports `ERR_PNPM_IGNORED_BUILDS` for this package (esbuild's harmless platform-binary validation), add `allowBuilds: { esbuild: true }` to your `pnpm-workspace.yaml` — the `dsh` CLI prints the exact snippet.
 
 ## ⭐ 如果它帮到了你
@@ -103,7 +105,7 @@ measured 2026-10-05 · from the README's FROZEN maintenance table (npm weekly do
 `dsh-budget` turns the session event stream into a four-in-one cost governance loop:
 
 - **Aggregated metering** — tokens (uncached input / output / cache read / cache write), estimated USD cost, and carbon footprint per model, session, and day, priced through a built-in USD-per-1M table merged with your `config.prices`.
-- **Budget governance** — session/daily/monthly caps; a warn-ratio threshold alert (webhook POST + desktop-notification flag) and three over-limit policies: `alert` (notify only), `block` (short-circuit new model requests until the user lifts the block), `degrade` (block with corrective guidance naming the cheaper model from your `degradation` map).
+- **Budget governance** — session/daily/monthly caps; a warn-ratio threshold alert (webhook POST + desktop-notification flag) and three over-limit policies: `alert` (notify only), `block` (short-circuit new model requests until the user lifts the block), `degrade` (block with corrective guidance naming the cheaper model from your `degradation` map). A session cap blocks only its own session; daily/monthly buckets follow the configured calendar time zone and lift their blocks when the day or month rolls over.
 - **Carbon & latency** — token→carbon bridge (tokens × kWh/token × PUE × regional grid intensity, ported from AI-Carbon-Footprint-Calculator) and per-model latency percentiles.
 - **Surfaces** — the Settings budget tab (usage bars, per-day usage curve, model breakdown, alerts, cap editors, unblock buttons) and the `/budget` command (`/budget`, `/budget models`, `/budget unblock <scope>`).
 
@@ -181,15 +183,15 @@ All tunables are Schemastery `Config` fields (changeable from cordis.yml). `cord
 | Key | Default | Meaning |
 |---|---|---|
 | `prices` | `{}` | Per-model USD prices per 1M tokens, merged over the built-in table |
-| `defaultPrice` | unpriced signal (`priced: false`, zero numbers) | Fallback for models absent from both tables: the default contributes 0 to accounting and surfaces as "unpriced"; set numbers with `priced: true` to price unknown models explicitly |
+| `defaultPrice` | unpriced signal in code (`priced: false`, zero numbers); the shipped `cordis.patch.yml` sets `{input: 1.0, output: 3.0, priced: true}` | Fallback for models absent from both tables. Without `priced: true` it contributes 0 and surfaces as "unpriced"; the bundled patch prices unknown models at 1.0 USD/1M input and 3.0 USD/1M output |
 | `budgets.session` / `daily` / `monthly` | `10` / `50` / `500` | Budget caps in USD per scope; omit for unlimited |
 | `warnRatio` | `0.8` | Alert once usage reaches this fraction of a cap (0..1) |
 | `overLimit` | `alert` | `alert` / `block` / `degrade` after a cap is crossed |
 | `degradation` | `{}` | Model id → cheaper model id of the same provider |
 | `degradeThinking` | `true` | Above `warnRatio` (and before a hard block), send DeepSeek requests with `reasoningEffort: 'off'` to slow spending; the hard block semantics are unchanged |
-| `webhookUrl` | *(none)* | Optional webhook URL for threshold alerts (POST JSON) |
+| `webhookUrl` | *(none)* | Optional HTTPS webhook URL for threshold alerts (POST JSON); redirects are refused |
 | `webhookTimeoutMs` | `5000` | Webhook request timeout |
-| `alertsEnabled` | `true` | Master switch for threshold alerts |
+| `alertsEnabled` | `true` | Master switch for threshold alerts; over-limit `block` / `degrade` enforcement still runs when this is off |
 | `alertCooldownMs` | `3600000` | Minimum ms between two alerts of the same scope |
 | `desktopNotifications` | `false` | Browser desktop notifications while the tab is open |
 | `refreshIntervalMs` | `5000` | Settings tab polling interval |
@@ -198,6 +200,7 @@ All tunables are Schemastery `Config` fields (changeable from cordis.yml). `cord
 | `currency` | `{code: USD, rate: 1.0, decimals: 2}` | Display currency (costs are computed in USD) |
 | `outputLanguage` | `en` | `/budget` output language: `en` / `zh` |
 | `historyDays` | `30` | Per-day usage history kept in the panel snapshot |
+| `timezone` | `local` | Calendar time zone for the daily/monthly buckets and their block rollover: `local` (host time) or an IANA name such as `Asia/Shanghai` |
 | `persistence.enabled` / `intervalMs` | `true` / `10000` | Durable day/month persistence across restarts (storage domain); degrades to in-memory when the domain is absent |
 
 ## Tools & surfaces
@@ -221,6 +224,7 @@ All tunables are Schemastery `Config` fields (changeable from cordis.yml). `cord
 - **No fabrication**: a budget block yields a corrective error finish on the `llm/stream` waterfall — the plugin never invents model output.
 - **Frozen loop requests**: loop-built requests arrive frozen; `degrade` therefore names the target model in the corrective message instead of swapping the request. The one request-level rewrite is `degradeThinking`: above `warnRatio` (and before a block) the request is re-dispatched from a shallow copy with `reasoningEffort: 'off'`; the hard block keeps its exact semantics.
 - **Fail loud**: invalid prices, URLs, ratios, regions, and bounds fail the mount.
+- **Webhook egress**: use an HTTPS endpoint you control. The alert POST refuses redirects, carries only scope + USD amounts, and the URL is credential-stripped before any log.
 - **Honest scope**: runtime edits from the panel are session-scoped; a reload restores the cordis.yml values.
 
 ## Known limitations
@@ -230,6 +234,7 @@ All tunables are Schemastery `Config` fields (changeable from cordis.yml). `cord
 - Built-in DeepSeek token prices use the official 2026-11-13 **peak** rates as a conservative upper bound; off-peak is half. Override entries via `config.prices` if you bill off-peak.
 - The estimate covers tokens only. DeepSeek tool calls (web search/fetch, file parsing/OCR, TTS, ASR) are billed separately and are not included.
 - Hosts that do not report `reasoningTokens` show the thinking share as `n/a` rather than a fabricated 0%.
+- Model attribution prefers the `assistant/message` source. If a host omits that source, the latest `request/header` for the same session is used; two different models requested concurrently inside one session would then share that session's latest header (cross-session races are excluded).
 
 ## Development
 

@@ -263,14 +263,23 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     try {
       lastSession = session
       if (event.type === 'request/header') {
-        aggregator.setAttribution(event.data.header.config.provider, event.data.header.config.model)
+        aggregator.setAttribution(
+          event.data.header.config.provider,
+          event.data.header.config.model,
+          String(session.id),
+        )
         return
       }
       if (event.type === 'assistant/message') {
         const usage = event.data.usage
         if (usage === undefined) return
         const sessionId = String(session.id)
-        aggregator.recordUsage(sessionId, usage)
+        // The message carries the provider/model that produced it: attribute
+        // the usage to that exact route instead of whatever header arrived
+        // last (concurrent sessions used to cross-attribute here).
+        const source = event.data.message.source
+        const attribution = source.kind === 'model' ? { provider: source.provider, model: source.model } : undefined
+        aggregator.recordUsage(sessionId, usage, attribution)
         checkBudgets(resolved, aggregator, sessionId, hooks, Date.now())
       }
     } catch (error) {
@@ -295,10 +304,16 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   if (llm !== undefined) {
     ctx.on('llm/stream', function (options: GenerateOptions, next) {
       if (rewritten.has(options)) return next()
-      const blocked = aggregator.blockedScopes
+      const session = currentSession()
+      // The loop stamps the owning session on the request; hand-built
+      // one-shots fall back to the latest observed session (empty = no
+      // session attribution, so only global daily/monthly blocks apply).
+      const sessionId = options.sessionId !== undefined
+        ? String(options.sessionId)
+        : session === undefined ? '' : String(session.id)
+      const blocked = aggregator.blockedScopesFor(sessionId)
       if (blocked.length === 0) {
-        const session = currentSession()
-        const warn = warnThresholdReached(resolved, aggregator, session === undefined ? '' : String(session.id))
+        const warn = warnThresholdReached(resolved, aggregator, sessionId)
         if (resolved.degradeThinking && warn && isDeepSeekRoute(options.provider) && options.reasoningEffort !== 'off') {
           if (!thinkingDegradeLogged) {
             thinkingDegradeLogged = true
@@ -370,4 +385,3 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     ctx.effect(() => commands.register(budgetCommand(ctx.get('budget') as BudgetService, resolved.outputLanguage)), 'dsh-budget: /budget command')
   }
 }
-

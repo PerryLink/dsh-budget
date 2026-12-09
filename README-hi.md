@@ -51,6 +51,8 @@ dsh plugin --profile <name> add dsh-budget
 - **tarball चैनल**: इस रेपो में `pnpm pack`, फिर `dsh plugin --profile web add ./dsh-budget-<version>.tgz`।
 - **अनइंस्टॉल**: `dsh plugin --profile web remove dsh-budget`।
 
+> **संस्करण नोट (2026-12-09):** npm पर `0.4.29` है, जबकि `main` अब `0.4.30` है और इस दौर के गवर्नेंस सुधार (अलर्ट/ब्लॉक अलगाव, अज्ञात मॉडल का फ़ॉलबैक मूल्य, प्रति-सत्र एट्रिब्यूशन और ब्लॉक) लिए हुए है। दोनों चैनल अगले प्रकाशन (0.4.30) पर मिल जाएँगे; तब तक git चैनल उपयोग करें।
+
 > यदि pnpm इस पैकेज के लिए `ERR_PNPM_IGNORED_BUILDS` दिखाता है (esbuild का हानिरहित प्लेटफ़ॉर्म-बाइनरी सत्यापन), तो अपने `pnpm-workspace.yaml` में `allowBuilds: { esbuild: true }` जोड़ें — `dsh` CLI सटीक स्निपेट प्रिंट करता है।
 
 ## What is dsh-budget?
@@ -182,15 +184,15 @@ usage: /budget [unblock session|daily|monthly | models]
 | कुंजी | डिफ़ॉल्ट | अर्थ |
 |---|---|---|
 | `prices` | `{}` | प्रति मॉडल USD प्रति 1M टोकन, बिल्ट-इन तालिका पर मर्ज |
-| `defaultPrice` | unpriced संकेत (`priced: false`, शून्य संख्याएँ) | दोनों तालिकाओं से अनुपस्थित मॉडलों का फ़ॉलबैक: डिफ़ॉल्ट लेखांकन में 0 योगदान देता है और "unpriced" के रूप में दिखता है; अज्ञात मॉडलों को स्पष्ट रूप से मूल्य देने के लिए `priced: true` के साथ संख्याएँ सेट करें |
+| `defaultPrice` | कोड में unpriced संकेत (`priced: false`, शून्य संख्याएँ); शिप किया गया `cordis.patch.yml` `{input: 1.0, output: 3.0, priced: true}` सेट करता है | दोनों तालिकाओं से अनुपस्थित मॉडलों का फ़ॉलबैक। `priced: true` के बिना यह 0 योगदान देता है और "unpriced" दिखता है; बंडल किया गया patch अज्ञात मॉडलों को 1.0 USD/1M इनपुट और 3.0 USD/1M आउटपुट पर बिल करता है |
 | `budgets.session` / `daily` / `monthly` | `10` / `50` / `500` | प्रति स्कोप USD बजट सीमा; असीमित के लिए हटाएँ |
 | `warnRatio` | `0.8` | उपयोग सीमा के इस अंश तक पहुँचने पर अलर्ट (0..1) |
 | `overLimit` | `alert` | सीमा पार होने पर: `alert` / `block` / `degrade` |
 | `degradation` | `{}` | मॉडल id → उसी प्रदाता के सस्ते मॉडल id |
 | `degradeThinking` | `true` | `warnRatio` से ऊपर (और कठोर ब्लॉक से पहले), DeepSeek अनुरोध `reasoningEffort: 'off'` के साथ भेजकर खर्च धीमा करता है; कठोर ब्लॉक का अर्थ नहीं बदलता |
-| `webhookUrl` | *(कोई नहीं)* | थ्रेशोल्ड अलर्ट के लिए वैकल्पिक वेबहुक URL (POST JSON) |
+| `webhookUrl` | *(कोई नहीं)* | थ्रेशोल्ड अलर्ट के लिए वैकल्पिक HTTPS वेबहुक URL (POST JSON); रीडायरेक्ट नहीं फ़ॉलो करता |
 | `webhookTimeoutMs` | `5000` | वेबहुक अनुरोध टाइमआउट |
-| `alertsEnabled` | `true` | थ्रेशोल्ड अलर्ट का मास्टर स्विच |
+| `alertsEnabled` | `true` | थ्रेशोल्ड अलर्ट का मास्टर स्विच; बंद होने पर भी सीमा-पार `block` / `degrade` लागू रहते हैं |
 | `alertCooldownMs` | `3600000` | एक ही स्कोप के दो अलर्ट के बीच न्यूनतम ms |
 | `desktopNotifications` | `false` | टैब खुला होने पर ब्राउज़र डेस्कटॉप सूचनाएँ |
 | `refreshIntervalMs` | `5000` | Settings टैब पोलिंग अंतराल |
@@ -199,6 +201,7 @@ usage: /budget [unblock session|daily|monthly | models]
 | `currency` | `{code: USD, rate: 1.0, decimals: 2}` | प्रदर्शन मुद्रा (लागत USD में गणित) |
 | `outputLanguage` | `en` | `/budget` आउटपुट भाषा: `en` / `zh` |
 | `historyDays` | `30` | स्नैपशॉट में रखे प्रति-दिन उपयोग इतिहास के दिन |
+| `timezone` | `local` | दैनिक/मासिक स्कोपों और उनके ब्लॉक-रोलओवर के लिए कैलेंडर टाइमज़ोन: `local` (होस्ट समय) या IANA नाम जैसे `Asia/Shanghai` |
 | `persistence.enabled` / `intervalMs` | `true` / `10000` | पुनरारंभ के बीच टिकाऊ दैनिक/मासिक संग्रहण (स्टोरेज डोमेन); डोमेन अनुपस्थित होने पर इन-मेमोरी में पतन |
 
 ## टूल और सतहें

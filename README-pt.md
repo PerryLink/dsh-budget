@@ -51,6 +51,8 @@ dsh plugin --profile <name> add dsh-budget
 - **Canal tarball**: `pnpm pack` neste repositório e então `dsh plugin --profile web add ./dsh-budget-<version>.tgz`.
 - **Desinstalar**: `dsh plugin --profile web remove dsh-budget`.
 
+> **Nota de versão (2026-12-09):** o npm serve `0.4.29`, enquanto `main` já é `0.4.30` com as correções de governança desta rodada (separação alerta/bloqueio, preço de reserva para modelos desconhecidos, atribuição e bloqueio por sessão). Os dois canais convergem na próxima publicação (0.4.30); até lá use o canal git.
+
 > Se o pnpm reportar `ERR_PNPM_IGNORED_BUILDS` para este pacote (a validação inofensiva do binário de plataforma do esbuild), adicione `allowBuilds: { esbuild: true }` ao seu `pnpm-workspace.yaml` — o CLI `dsh` imprime o trecho exato.
 
 ## What is dsh-budget?
@@ -182,15 +184,15 @@ Todos os ajustes são campos `Config` do Schemastery (alteráveis pelo cordis.ym
 | Chave | Padrão | Significado |
 |---|---|---|
 | `prices` | `{}` | Preços USD por 1M de tokens por modelo, mesclados sobre a tabela integrada |
-| `defaultPrice` | sinal sem preço (`priced: false`, números zerados) | Reserva para modelos ausentes de ambas as tabelas: por padrão contribui 0 para a contabilidade e aparece como "sem preço"; defina números com `priced: true` para precificar explicitamente |
+| `defaultPrice` | sinal sem preço no código (`priced: false`, números zerados); o `cordis.patch.yml` incluído define `{input: 1.0, output: 3.0, priced: true}` | Reserva para modelos ausentes de ambas as tabelas. Sem `priced: true` contribui 0 e aparece como "sem preço"; o patch incluído cobra modelos desconhecidos a 1.0 USD/1M de entrada e 3.0 USD/1M de saída |
 | `budgets.session` / `daily` / `monthly` | `10` / `50` / `500` | Tetos de orçamento USD por escopo; omitir para ilimitado |
 | `warnRatio` | `0.8` | Alertar quando o uso atingir esta fração do teto (0..1) |
 | `overLimit` | `alert` | `alert` / `block` / `degrade` após cruzar um teto |
 | `degradation` | `{}` | Id de modelo → id de modelo mais barato do mesmo provedor |
 | `degradeThinking` | `true` | Acima de `warnRatio` (e antes de um bloqueio), envia requisições DeepSeek com `reasoningEffort: 'off'` para frear o gasto; a semântica do bloqueio rígido não muda |
-| `webhookUrl` | *(nenhuma)* | URL opcional de webhook para alertas de limiar (POST JSON) |
+| `webhookUrl` | *(nenhuma)* | URL HTTPS opcional de webhook para alertas de limiar (POST JSON); não segue redirecionamentos |
 | `webhookTimeoutMs` | `5000` | Timeout da requisição webhook |
-| `alertsEnabled` | `true` | Interruptor mestre dos alertas de limiar |
+| `alertsEnabled` | `true` | Interruptor mestre dos alertas de limiar; `block` / `degrade` por excesso continuam valendo quando desativado |
 | `alertCooldownMs` | `3600000` | Mínimo em ms entre dois alertas do mesmo escopo |
 | `desktopNotifications` | `false` | Notificações de desktop do navegador com a aba aberta |
 | `refreshIntervalMs` | `5000` | Intervalo de sondagem da aba |
@@ -199,6 +201,7 @@ Todos os ajustes são campos `Config` do Schemastery (alteráveis pelo cordis.ym
 | `currency` | `{code: USD, rate: 1.0, decimals: 2}` | Moeda de exibição (custos calculados em USD) |
 | `outputLanguage` | `en` | Idioma de saída do `/budget`: `en` / `zh` |
 | `historyDays` | `30` | Dias de histórico de uso diário no snapshot |
+| `timezone` | `local` | Fuso horário de calendário para os escopos diário/mensal e seu desbloqueio: `local` (hora do host) ou um nome IANA como `Asia/Shanghai` |
 | `persistence.enabled` / `intervalMs` | `true` / `10000` | Persistência durável diária/mensal entre reinícios (domínio de armazenamento); degrada para em-memória se o domínio estiver ausente |
 
 ## Ferramentas e superfícies

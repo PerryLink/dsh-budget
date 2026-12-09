@@ -57,6 +57,40 @@ describe('BudgetAggregator', () => {
     expect(aggregator.sessionUsage('s1').costUsd).toBeCloseTo(1.0)
   })
 
+  it('prices an unknown model as 1.0/3.0 per 1M when defaultPrice is explicitly priced', () => {
+    const aggregator = new BudgetAggregator(resolveConfig({ defaultPrice: { input: 1.0, output: 3.0, priced: true } }), () => FIXED_NOW)
+    aggregator.setAttribution('acme', 'unknown-model')
+    aggregator.recordUsage('s1', { inputTokens: 1_000_000, outputTokens: 1_000_000 })
+    expect(aggregator.sessionUsage('s1').costUsd).toBeCloseTo(4.0)
+    expect(aggregator.modelUsage()[0]?.priced).toBe(true)
+  })
+
+  it('keeps concurrent sessions attributed to their own model', () => {
+    const aggregator = makeAggregator()
+    // Interleaved headers: the second header must not re-price the first session.
+    aggregator.setAttribution('deepseek', 'deepseek-chat', 'A')
+    aggregator.setAttribution('deepseek', 'deepseek-reasoner', 'B')
+    aggregator.recordUsage('A', { inputTokens: 1_000_000, outputTokens: 1_000_000 })
+    aggregator.recordUsage('B', { inputTokens: 1_000_000, outputTokens: 1_000_000 })
+    // deepseek-chat: 0.27 + 1.10 = 1.37; deepseek-reasoner: 0.55 + 2.19 = 2.74.
+    expect(aggregator.sessionUsage('A').costUsd).toBeCloseTo(1.37)
+    expect(aggregator.sessionUsage('B').costUsd).toBeCloseTo(2.74)
+    const chat = aggregator.modelUsage().find(entry => entry.model === 'deepseek-chat')
+    expect(chat?.costUsd).toBeCloseTo(1.37)
+    expect(chat?.provider).toBe('deepseek')
+  })
+
+  it('prefers the usage event attribution over the latest header', () => {
+    const aggregator = makeAggregator()
+    aggregator.setAttribution('deepseek', 'deepseek-reasoner', 'A')
+    aggregator.setAttribution('deepseek', 'deepseek-reasoner', 'B')
+    aggregator.recordUsage('A', { inputTokens: 1_000_000, outputTokens: 1_000_000 }, { provider: 'deepseek', model: 'deepseek-chat' })
+    expect(aggregator.sessionUsage('A').costUsd).toBeCloseTo(1.37)
+    // The explicit event attribution prices the record but leaves the header map intact.
+    expect(aggregator.attribution('A').model).toBe('deepseek-reasoner')
+    expect(aggregator.attribution('B').model).toBe('deepseek-reasoner')
+  })
+
   it('resolves the DeepSeek catalog ids out of the fallback (two-level assertion lock)', () => {
     const fallback = resolveConfig({}).defaultPrice
     // Level 1: the core acceptance assertion — the priceFor result must not
@@ -72,6 +106,28 @@ describe('BudgetAggregator', () => {
   it('keys today by the injected clock', () => {
     expect(dayKey(FIXED_NOW)).toBe('2026-08-16')
     expect(monthKey(FIXED_NOW)).toBe('2026-08')
+  })
+
+  it('keys days by the configured time zone instead of UTC', () => {
+    const lateUtc = Date.parse('2026-12-09T23:30:00Z') // 07:30 on 12-10 in UTC+8
+    expect(dayKey(lateUtc, 'UTC')).toBe('2026-12-09')
+    expect(monthKey(lateUtc, 'UTC')).toBe('2026-12')
+    expect(dayKey(lateUtc, 'Asia/Shanghai')).toBe('2026-12-10')
+    expect(monthKey(Date.parse('2026-12-31T23:30:00Z'), 'Asia/Shanghai')).toBe('2027-01')
+  })
+
+  it('rolls the daily bucket over at local midnight, not UTC midnight', () => {
+    let now = Date.parse('2026-12-09T15:30:00Z') // 23:30 12-09 in Asia/Shanghai
+    const aggregator = new BudgetAggregator(resolveConfig({ timezone: 'Asia/Shanghai' }), () => now)
+    aggregator.setAttribution('deepseek', 'deepseek-chat')
+    aggregator.recordUsage('s1', { inputTokens: 1_000_000, outputTokens: 0 })
+    expect(aggregator.todayUsage().inputTokens).toBe(1_000_000)
+    now = Date.parse('2026-12-09T16:30:00Z') // 00:30 12-10 in Asia/Shanghai
+    expect(aggregator.todayUsage().inputTokens).toBe(0)
+    const history = aggregator.dayHistory(2)
+    expect(history.map(day => day.day)).toEqual(['2026-12-09', '2026-12-10'])
+    expect(history[0]?.usage.inputTokens).toBe(1_000_000)
+    expect(history[1]?.usage.inputTokens).toBe(0)
   })
 
   it('tracks reasoning tokens with an explicit seen flag (omitted is not zero)', () => {
@@ -117,6 +173,38 @@ describe('BudgetAggregator', () => {
     aggregator.blockScope('daily')
     expect(aggregator.blockedScopes).toEqual(['daily'])
     aggregator.unblockScope('daily')
+    expect(aggregator.blockedScopes).toEqual([])
+  })
+
+  it('applies a session block to that session only', () => {
+    const aggregator = makeAggregator()
+    expect(aggregator.blockScope('session', 'A')).toBe(true)
+    expect(aggregator.blockScope('session', 'A')).toBe(false)
+    expect(aggregator.blockedScopesFor('A')).toEqual(['session'])
+    expect(aggregator.blockedScopesFor('B')).toEqual([])
+    expect(aggregator.isBlocked('A')).toBe(true)
+    expect(aggregator.isBlocked('B')).toBe(false)
+    expect(aggregator.snapshotFor('A').blockedScopes).toEqual(['session'])
+    expect(aggregator.snapshotFor('B').blockedScopes).toEqual([])
+    aggregator.unblockScope('session', 'A')
+    expect(aggregator.isBlocked('A')).toBe(false)
+  })
+
+  it('lifts a daily block when the local calendar day rolls over', () => {
+    let now = Date.parse('2026-12-09T10:00:00Z')
+    const aggregator = new BudgetAggregator(resolveConfig({ timezone: 'UTC' }), () => now)
+    expect(aggregator.blockScope('daily')).toBe(true)
+    expect(aggregator.blockedScopes).toEqual(['daily'])
+    now = Date.parse('2026-12-10T00:00:01Z')
+    expect(aggregator.blockedScopes).toEqual([])
+    expect(aggregator.isBlocked('s1')).toBe(false)
+  })
+
+  it('lifts a monthly block when the local calendar month rolls over', () => {
+    let now = Date.parse('2026-12-31T23:59:00Z')
+    const aggregator = new BudgetAggregator(resolveConfig({ timezone: 'UTC' }), () => now)
+    expect(aggregator.blockScope('monthly')).toBe(true)
+    now = Date.parse('2027-01-01T00:00:01Z')
     expect(aggregator.blockedScopes).toEqual([])
   })
 
