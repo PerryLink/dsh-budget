@@ -11,7 +11,7 @@
 
 Know what every session costs — before it costs you.
 
-最近一次核验：DeepSeek Harness `dsh-v0.2.3-alpha.4`（2026-12-05）。
+最近一次核验：DeepSeek Harness `dsh-v0.3.0-alpha.1`（2026-12-12）。
 
 [简体中文](README-zh.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -43,7 +43,7 @@ dsh plugin --profile <name> add dsh-budget
 - **tarball channel**: `pnpm pack` in this repo, then `dsh plugin --profile web add ./dsh-budget-<version>.tgz`.
 - **uninstall**: `dsh plugin --profile web remove dsh-budget`.
 
-> **Version note (2026-12-09):** npm serves `0.4.29`, while `main` now names `0.4.30` and carries the governance fixes from this round (alert/block split, priced unknown-model fallback, per-session attribution and blocking). The npm and git channels converge at the next publish (0.4.30); use the git channel in the meantime.
+> **Version note (2026-12-09):** npm serves `0.4.29`, while `main` now names `0.4.31` and carries the governance fixes from this round (alert/block split, priced unknown-model fallback, per-session attribution and blocking). The npm and git channels converge at the next publish (0.4.31); use the git channel in the meantime.
 
 > If pnpm reports `ERR_PNPM_IGNORED_BUILDS` for this package (esbuild's harmless platform-binary validation), add `allowBuilds: { esbuild: true }` to your `pnpm-workspace.yaml` — the `dsh` CLI prints the exact snippet.
 

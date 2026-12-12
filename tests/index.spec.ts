@@ -12,6 +12,7 @@ import { Context } from '@deepseek-ai/cordis'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import { SessionId, buildSessionHeader, checkSessionLog, type Session, type SessionEventMap } from '@deepseek-ai/dsh-session'
 import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import type { AssistantMessage, GenerateOptions, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { Plugin } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
@@ -19,7 +20,8 @@ import { apply } from '../src/index.ts'
 import type { BudgetService } from '../src/service.ts'
 
 function createLiveSession(ctx: Context, id: SessionId): Session {
-  const data = new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot'))
+  // 0.3.0: array data binds the `sessionData` service that creates it.
+  const data = new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot'), ctx.sessionData)
   const session = ctx.sessions.prepare(data, { mode: 'create' })
   ctx.effect(function* () {
     yield ctx.sessions.enter(session)
@@ -33,6 +35,9 @@ async function mount(
   makeLlm: (ctx: Context) => unknown = () => ({}),
 ): Promise<{ ctx: Context; session: Session; service: BudgetService; commands: Array<{ name: string }> }> {
   const ctx = new Context()
+  // 0.3.0: mount the `sessionData` provider before the store so the kernel
+  // states register and live data can bind the service.
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionStore)
   const session = createLiveSession(ctx, SessionId('budget-harness'))
   session.append('turn/start', { turn: 1 })
