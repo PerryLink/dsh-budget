@@ -14,7 +14,7 @@
 
 > **官方仓库。** 本仓库是 dsh-budget 的唯一官方仓库，由 PerryLink 维护。其他账号下的同名仓库与本项目无关。
 
-最近一次核验：DeepSeek Harness `dsh-v0.3.0-alpha.1`（2026-12-12）。
+最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.1`（2026-12-12）。
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-budget)
@@ -133,7 +133,7 @@ dsh --profile web --dump-config | grep -A2 'id: budget'
 - **tarball 通道**：在本仓库执行 `pnpm pack`，然后 `dsh plugin --profile web add ./dsh-budget-<version>.tgz`。
 - **卸载**：`dsh plugin --profile web remove dsh-budget`。
 
-> **版本说明（2026-12-09）**：npm 当前为 `0.4.29`，`main` 已为 `0.4.31` 并包含本轮治理修复（告警与阻断拆分、未知模型回退价、按会话归属与阻断）。两个渠道会在下一次发布（0.4.31）收敛，期间可先用 git 通道。
+> **版本说明（2026-12-09）**：npm 当前为 `0.4.29`，`main` 已为 `0.4.32` 并包含本轮治理修复（告警与阻断拆分、未知模型回退价、按会话归属与阻断）。两个渠道会在下一次发布（0.4.32）收敛，期间可先用 git 通道。
 
 > 如果 pnpm 对本包报 `ERR_PNPM_IGNORED_BUILDS`（esbuild 的平台二进制无害校验），在你的 `pnpm-workspace.yaml` 中加入 `allowBuilds: { esbuild: true }` —— `dsh` CLI 会打印确切片段。
 

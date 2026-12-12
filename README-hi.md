@@ -12,7 +12,7 @@
 
 *हर सत्र की लागत जानें — उससे पहले कि वह आप पर भारी पड़े।*
 
-अंतिम सत्यापन: DeepSeek Harness `dsh-v0.3.0-alpha.1` (2026-12-12).
+अंतिम सत्यापन: DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-budget)
@@ -51,7 +51,7 @@ dsh plugin --profile <name> add dsh-budget
 - **tarball चैनल**: इस रेपो में `pnpm pack`, फिर `dsh plugin --profile web add ./dsh-budget-<version>.tgz`।
 - **अनइंस्टॉल**: `dsh plugin --profile web remove dsh-budget`।
 
-> **संस्करण नोट (2026-12-09):** npm पर `0.4.29` है, जबकि `main` अब `0.4.31` है और इस दौर के गवर्नेंस सुधार (अलर्ट/ब्लॉक अलगाव, अज्ञात मॉडल का फ़ॉलबैक मूल्य, प्रति-सत्र एट्रिब्यूशन और ब्लॉक) लिए हुए है। दोनों चैनल अगले प्रकाशन (0.4.31) पर मिल जाएँगे; तब तक git चैनल उपयोग करें।
+> **संस्करण नोट (2026-12-09):** npm पर `0.4.29` है, जबकि `main` अब `0.4.32` है और इस दौर के गवर्नेंस सुधार (अलर्ट/ब्लॉक अलगाव, अज्ञात मॉडल का फ़ॉलबैक मूल्य, प्रति-सत्र एट्रिब्यूशन और ब्लॉक) लिए हुए है। दोनों चैनल अगले प्रकाशन (0.4.32) पर मिल जाएँगे; तब तक git चैनल उपयोग करें।
 
 > यदि pnpm इस पैकेज के लिए `ERR_PNPM_IGNORED_BUILDS` दिखाता है (esbuild का हानिरहित प्लेटफ़ॉर्म-बाइनरी सत्यापन), तो अपने `pnpm-workspace.yaml` में `allowBuilds: { esbuild: true }` जोड़ें — `dsh` CLI सटीक स्निपेट प्रिंट करता है।
 

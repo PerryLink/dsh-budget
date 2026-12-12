@@ -12,7 +12,7 @@
 
 *Conoce cuánto cuesta cada sesión — antes de que te cueste a ti.*
 
-Última verificación: DeepSeek Harness `dsh-v0.3.0-alpha.1` (2026-12-12).
+Última verificación: DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-budget)
@@ -51,7 +51,7 @@ dsh plugin --profile <name> add dsh-budget
 - **Canal tarball**: `pnpm pack` en este repositorio y luego `dsh plugin --profile web add ./dsh-budget-<version>.tgz`.
 - **Desinstalar**: `dsh plugin --profile web remove dsh-budget`.
 
-> **Nota de versión (2026-12-09):** npm sirve `0.4.29`, mientras que `main` ya es `0.4.31` con las correcciones de gobernanza de esta ronda (separación alerta/bloqueo, respaldo de precio para modelos desconocidos, atribución y bloqueo por sesión). Ambos canales convergen en la próxima publicación (0.4.31); mientras tanto usa el canal git.
+> **Nota de versión (2026-12-09):** npm sirve `0.4.29`, mientras que `main` ya es `0.4.32` con las correcciones de gobernanza de esta ronda (separación alerta/bloqueo, respaldo de precio para modelos desconocidos, atribución y bloqueo por sesión). Ambos canales convergen en la próxima publicación (0.4.32); mientras tanto usa el canal git.
 
 > Si pnpm informa `ERR_PNPM_IGNORED_BUILDS` para este paquete (la validación inofensiva del binario de plataforma de esbuild), añade `allowBuilds: { esbuild: true }` a tu `pnpm-workspace.yaml` — el CLI `dsh` imprime el fragmento exacto.
 
