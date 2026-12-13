@@ -1,9 +1,19 @@
 [
   {
-    "path": "docs/assets/dsh-budget-hero.png",
+    "path": "docs/assets/dsh-budget-hero-real.png",
     "kind": "hero",
-    "alt": "dsh-budget terminal output",
-    "caption": "Real dsh-budget test run; 74 tests passed."
+    "real": true,
+    "capturedAt": "2026-12-13",
+    "dshVersion": "dsh-v0.3.0-rc.1",
+    "alt": "Real screenshot: the dsh-budget tab in DeepSeek Harness Settings — session, daily and monthly budget scopes with metered cost, tokens and CO2e, the 30-day usage curve, per-model usage and latency, and the USD cap editors",
+    "caption": "Real screenshot: DeepSeek Harness dsh-v0.3.0-rc.1 Web UI → Settings → Budget, with the three budget scopes, the usage curve, per-model usage/latency and the USD cap editors. Metered rows come from a documented local fixture model route.",
+    "assertions": [
+      "Settings dialog visible with Budget nav active",
+      "Five headings: Budget scopes, Usage curve, Model usage, Recent alerts, Budget caps (USD)",
+      "Scopes: 0.01 USD / 10.00 / 50.00 / 500.00 USD · 220018 tokens · 1.1559 kg CO2e",
+      "Model usage: mock-usage/deepseek-v4-flash · p50 latency 17ms",
+      "Cap inputs 10 / 50 / 500; alerts checkbox on, desktop notifications off"
+    ]
   },
   {
     "path": "docs/assets/dsh-budget-demo.gif",

@@ -1,9 +1,8 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-budget-hero-zh-dark.webp">
-  <img src="docs/assets/dsh-budget-hero-zh-light.webp" width="100%" alt="dsh-budget：从同一条事件流计量成本、碳足迹与延迟，含三种预算范围与一次调用前的拦截">
-</picture>
+<img src="docs/assets/dsh-budget-hero-real.png" width="100%" alt="真实截图：DeepSeek Harness 设置页中的 dsh-budget 面板——会话/每日/每月三档预算范围及已计量的成本、token 与 CO2e，30 天用量曲线，按模型用量与延迟，以及 USD 上限编辑器">
+
+<sub>真实截图：DeepSeek Harness <code>dsh-v0.3.0-rc.1</code> Web UI → Settings → Budget（2026-12-13），不是渲染示意图。计量数字来自本地无密钥的 fixture 模型通道，使面板在没有 API key 时也能展示真实的计量输出；采集命令、选择器与断言见 <a href="capture.json">capture.json</a>；旧版示意图仍保留在 <code>docs/assets/</code>。</sub>
 
 # 💰 dsh-budget
 - **1024 商店渠道**：先 `npm i -g dsh1024`，再 `dsh1024 plugin --profile web add dsh-budget`（计入 [deepseek1024.com](https://deepseek1024.com) 安装排行）。

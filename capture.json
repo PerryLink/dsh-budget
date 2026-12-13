@@ -1,16 +1,60 @@
 {
   "schema": "dsh-capture/v1",
   "repository": "dsh-budget",
+  "kind": "real-screenshot",
+  "real": true,
+  "capturedAt": "2026-12-13",
+  "dshVersion": "dsh-v0.3.0-rc.1",
+  "surface": "Settings -> Budget (settings.section, id budget)",
+  "command": [
+    "DSH_HOME=$(mktemp -d /tmp/dsh-capture-XXXX) dsh plugin --profile web add <path-to-this-checkout>",
+    "DSH_HOME=<the-same-temp-dir> dsh web --no-open --port 3136",
+    "node capture.mjs  # Playwright Chromium 1440x900 --no-sandbox, token URL parsed from the start log and never recorded"
+  ],
+  "environment": {
+    "dsh": "DeepSeek Harness 0.3.0-rc.1 local build (web UI footer: 0.3.0-rc.1-bb6cdc3-dirty)",
+    "home": "isolated temporary DSH_HOME; the host profile and user session data were not touched",
+    "browser": "Chromium 149 / Playwright 1.61.1, headless, --no-sandbox",
+    "viewport": "1440x900, deviceScaleFactor 1",
+    "theme": "light (default)"
+  },
+  "dataProvenance": "The metered rows (0.01 USD / 220018 tokens / 1.1559 kg CO2e and the mock-usage/deepseek-v4-flash breakdown) were produced by a local keyless fixture model route (dsh-mock-usage-llm, provider mock-usage) installed only in the capture profile: every RPC, aggregation, pricing and render is the shipped plugin code, but the token counts are fixture values and are not real DeepSeek spend.",
   "storyboard": [
-    "$ pnpm test"
+    "goto the tokenized web URL and dismiss the first-run Preview Notice (Continue)",
+    "open a session in the capture workspace with the fixture model route as the default model",
+    "send two ordinary chat turns so the budget meter observes real model-call usage events",
+    "open Settings via the account menu (menuitem Settings) -> nav row Budget"
   ],
-  "commands": [
-    "pnpm test"
+  "selectors": {
+    "settingsDialog": "[role=\"dialog\"][data-shortcut-modal=\"settings\"]",
+    "settingsNav": "[role=\"dialog\"][data-shortcut-modal=\"settings\"] nav button",
+    "budgetNav": "settingsNav button:has-text(\"Budget\")",
+    "tabRoot": "[data-dsh-budget]",
+    "headings": "[data-dsh-budget] h3",
+    "scopeRows": "[data-dsh-budget] .dbud-row",
+    "capInputs": "dialog input[type=\"number\"]",
+    "toggleInputs": "dialog input[type=\"checkbox\"]",
+    "saveButton": "dialog button:has-text(\"Save\")"
+  },
+  "assertions": [
+    "the Settings dialog is visible and the Budget nav row is the active one (aria-current=true)",
+    "the tab renders five section headings in order: Budget scopes / Usage curve / Model usage / Recent alerts / Budget caps (USD)",
+    "session scope reads \"0.01 USD / 10.00 USD · 220018 tokens · 1.1559 kg CO2e\"; daily and monthly read the same usage against 50.00 and 500.00 USD",
+    "model usage lists \"mock-usage/deepseek-v4-flash\" with \"0.01 USD · 217088 in / 2930 out · thinking share n/a · p50 latency 17ms\"",
+    "cap inputs hold 10 / 50 / 500 USD from the profile config; Threshold alerts enabled is checked and Browser desktop notifications is unchecked",
+    "the Save action and the live 30-day usage curve (with a bar for 12-13) are in the same panel"
   ],
-  "renderer": "plugins/_archive/growth/2026-10-17/asset-tools/render.mjs",
-  "size": {
-    "hero": "1280x720",
-    "gif": "960x540",
-    "gifSeconds": 4
+  "assets": {
+    "hero": "docs/assets/dsh-budget-hero-real.png",
+    "heroSize": "1440x900",
+    "heroBytes": 114393,
+    "superseded": [
+      "docs/assets/dsh-budget-hero-en-light.webp",
+      "docs/assets/dsh-budget-hero-en-dark.webp",
+      "docs/assets/dsh-budget-hero-zh-light.webp",
+      "docs/assets/dsh-budget-hero-zh-dark.webp",
+      "docs/assets/dsh-budget-hero.png"
+    ],
+    "note": "The superseded banners are kept in docs/assets/ as archived illustrative mockups and are no longer referenced by the READMEs."
   }
 }

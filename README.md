@@ -1,9 +1,8 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-budget-hero-en-dark.webp">
-  <img src="docs/assets/dsh-budget-hero-en-light.webp" width="100%" alt="dsh-budget: cost, carbon and latency metered from one event stream, with three budget scopes and a pre-flight stop">
-</picture>
+<img src="docs/assets/dsh-budget-hero-real.png" width="100%" alt="Real screenshot: the dsh-budget tab in DeepSeek Harness Settings — session, daily and monthly budget scopes with metered cost, tokens and CO2e, the 30-day usage curve, per-model usage and latency, and the USD cap editors">
+
+<sub>Real screenshot: DeepSeek Harness <code>dsh-v0.3.0-rc.1</code> Web UI → Settings → Budget (2026-12-13), not a rendered mockup. The metered rows come from a local keyless fixture model route so the panel shows real metering output without an API key; capture command, selectors and assertions are in <a href="capture.json">capture.json</a>, and the previous illustrative banners remain archived under <code>docs/assets/</code>.</sub>
 
 # dsh-budget
 

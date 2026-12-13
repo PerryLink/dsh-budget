@@ -84,6 +84,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.33] - 2026-12-13
+
+- **README hero is now a real screenshot of the shipped Budget settings tab.** Five-language READMEs replace the rendered illustrative hero banner with `docs/assets/dsh-budget-hero-real.png` (1440×900), captured on 2026-12-13 from the DeepSeek Harness `dsh-v0.3.0-rc.1` Web UI at Settings → Budget; the tab renders the session/daily/monthly scopes, the 30-day usage curve, per-model usage and latency, and the USD cap editors. The metered rows were produced by a local keyless fixture model route (documented in `capture.json`) so the panel shows real metering output without an API key. `capture.json`/`screenshots.json` record `real: true`, the capture command, viewport, selectors and assertions; the previous illustrative banners remain archived under `docs/assets/`. No code or API change.
+
 ## [0.4.32] - 2026-12-12
 
 - Compatibility: verify against DeepSeek Harness 0.3.0-rc.1 and refresh the five-language README verification stamps; declared ranges are aligned to 0.3.0-rc.1 (engines.dsh/peers only gain >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).

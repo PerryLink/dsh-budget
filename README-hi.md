@@ -1,9 +1,8 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-budget-hero-en-dark.webp">
-  <img src="docs/assets/dsh-budget-hero-en-light.webp" width="100%" alt="dsh-budget: एक ही इवेंट स्ट्रीम से लागत, कार्बन और लेटेंसी का मापन, तीन बजट स्कोप और कॉल से पहले एक रोक">
-</picture>
+<img src="docs/assets/dsh-budget-hero-real.png" width="100%" alt="वास्तविक स्क्रीनशॉट: DeepSeek Harness सेटिंग्स में dsh-budget टैब — सत्र, दैनिक और मासिक बजट स्कोप के साथ मापी गई लागत, टोकन और CO2e, 30-दिन की उपयोग वक्र, प्रति-मॉडल उपयोग और लेटेंसी, तथा USD कैप एडिटर">
+
+<sub>वास्तविक स्क्रीनशॉट: DeepSeek Harness <code>dsh-v0.3.0-rc.1</code> Web UI → Settings → Budget (2026-12-13), कोई रेंडर किया गया मॉकअप नहीं। मापी गई पंक्तियाँ स्थानीय बिना-कुंजी fixture मॉडल रूट से आती हैं, ताकि पैनल बिना API key के वास्तविक मीटरिंग आउटपुट दिखाए; कैप्चर कमांड, सिलेक्टर और एसर्शन <a href="capture.json">capture.json</a> में हैं, और पुराने इलस्ट्रेटिव बैनर <code>docs/assets/</code> में संग्रहीत रहते हैं।</sub>
 
 # 💰 dsh-budget
 - **1024 स्टोर चैनल**: एक बार `npm i -g dsh1024`, फिर `dsh1024 plugin --profile web add dsh-budget` ([deepseek1024.com](https://deepseek1024.com) इंस्टॉल रैंकिंग में गिना जाता है)।

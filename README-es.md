@@ -1,9 +1,8 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-budget-hero-en-dark.webp">
-  <img src="docs/assets/dsh-budget-hero-en-light.webp" width="100%" alt="dsh-budget: costo, carbono y latencia medidos desde un mismo flujo de eventos, con tres ámbitos de presupuesto y un corte previo a la llamada">
-</picture>
+<img src="docs/assets/dsh-budget-hero-real.png" width="100%" alt="Captura real: la pestaña dsh-budget en los ajustes de DeepSeek Harness — ámbitos de presupuesto por sesión, diario y mensual con costo, tokens y CO2e medidos, la curva de uso de 30 días, uso y latencia por modelo, y los editores de límites en USD">
+
+<sub>Captura real: DeepSeek Harness <code>dsh-v0.3.0-rc.1</code> Web UI → Settings → Budget (2026-12-13), no un montaje renderizado. Las filas medidas provienen de una ruta de modelo fixture local sin clave, para que el panel muestre salida de medición real sin API key; el comando de captura, los selectores y las aserciones están en <a href="capture.json">capture.json</a>, y los banners ilustrativos anteriores quedan archivados en <code>docs/assets/</code>.</sub>
 
 # 💰 dsh-budget
 - **Canal 1024 store**: `npm i -g dsh1024` una vez, luego `dsh1024 plugin --profile web add dsh-budget` (cuenta para el ranking de instalaciones de [deepseek1024.com](https://deepseek1024.com)).
