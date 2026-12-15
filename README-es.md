@@ -228,9 +228,12 @@ Todos los ajustes son campos `Config` de Schemastery (modificables desde cordis.
 
 ## Limitaciones conocidas
 
+- En `block`/`degrade`, la compuerta `llm/stream` reserva antes del envío una estimación conservadora en USD (límite superior de entrada UTF-8 + `maxTokens`, o un respaldo conservador de 65536 tokens si se omite, multiplicado por un margen de seguridad de 1,25) contra los topes de sesión/día/mes; una solicitud que, junto con las reservas en vuelo, supere un tope se rechaza con `BUDGET_BLOCKED`. Las reservas se liberan al terminar el flujo y el uso real se liquida mediante `assistant/message`; el margen hace improbable la subestimación, pero una estimación nunca puede ser una garantía matemática para un proveedor que ignore `maxTokens`.
 - La agregación es local al proceso: el uso se reinicia al reiniciar el harness (los cubos diarios/mensuales se reconstruyen desde la vista actual del registro).
 - `block`/`degrade` dependen del waterfall `llm/stream`; los builds sin ese seam no pueden bloquear solicitudes (las alertas siguen funcionando).
-- Los precios integrados se desactualizan; sobrescríbelos con `config.prices`.
+- Los precios integrados de DeepSeek usan las tarifas **pico** oficiales de 2026-11-13 como cota superior conservadora; el horario valle es la mitad. Sobrescribe entradas con `config.prices` si facturas en valle.
+- La estimación solo cubre tokens. Las llamadas a herramientas de DeepSeek (búsqueda/descarga web, análisis de archivos/OCR, TTS, ASR) se facturan por separado y no están incluidas.
+- En hosts que no informan `reasoningTokens`, la proporción de razonamiento se muestra como `n/a` en vez de un 0 % inventado.
 
 ## Desarrollo
 
