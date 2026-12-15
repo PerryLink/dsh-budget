@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.34] - 2026-12-15
+
+### Fixed
+
+- Security, correctness, documentation, and DSH 0.3.x compatibility fixes from the 2026-12-14 audit; peer dependencies aligned to the 0.3 line.
+
 ## [0.4.30] - 2026-12-09
 
 ### Fixed
@@ -81,8 +87,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Correct the release date in the previous section, which was stamped with the literal string `undefined` by the release stamper. No content or behaviour change; the version is bumped only because npm will not republish an existing version.
 
-
-## [Unreleased]
 
 ## [0.4.33] - 2026-12-13
 

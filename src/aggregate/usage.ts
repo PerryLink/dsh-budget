@@ -347,6 +347,22 @@ export class BudgetAggregator {
     this.state.latency.set(model, window)
   }
 
+  /**
+   * Conservative USD estimate for one in-flight request, used to reserve
+   * budget before parallel streams can race the post-hoc usage accounting.
+   * Uses the same resolved price table as {@link recordUsage}; unpriced routes
+   * contribute 0 (their actual cost is already treated as unknown/0). The
+   * input side uses the more expensive of the input/cache rates so a request
+   * that hits the cache-write path cannot exceed the reservation.
+   */
+  estimateRequestCostUsd(provider: string, model: string, inputTokens: number, outputTokens: number): number {
+    const price = priceFor(this.table, this.config.defaultPrice, provider, model)
+    const priced = price !== this.config.defaultPrice || this.config.defaultPrice.priced
+    if (!priced) return 0
+    const inputPrice = Math.max(price.input, price.cacheRead ?? 0, price.cacheWrite ?? price.input)
+    return (Math.max(0, inputTokens) * inputPrice + Math.max(0, outputTokens) * price.output) / 1_000_000
+  }
+
   /** Merge one usage record into a per-model map. */
   private addModel(
     models: Map<string, ModelUsage>,

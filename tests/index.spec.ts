@@ -280,6 +280,42 @@ describe('dsh-budget assembly', () => {
     expect(chunks.some(chunk => chunk.type === 'finish' && chunk.reason.kind === 'stop')).toBe(true)
   })
 
+  it('blocks a second concurrent request while the first holds a budget reservation', async () => {
+    const { ctx, session } = await mount({ budgets: { session: 1, daily: 100, monthly: 100 }, overLimit: 'block', warnRatio: 0.8 })
+    const options = {
+      provider: 'deepseek',
+      model: 'deepseek-flash',
+      messages: [],
+      maxTokens: 500_000,
+      sessionId: session.id,
+    } as never
+    const first = ctx.waterfall('llm/stream', options, () => (async function* (): AsyncGenerator<StreamChunk> {
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })())
+    const second = await drain(ctx, options)
+    expect(second.reached).toBe(false)
+    expect(failureCode(second.chunks)).toBe('BUDGET_BLOCKED')
+    // Drain the first stream: its reservation is released on stream end.
+    for await (const _chunk of first) { /* drain */ }
+    const third = await drain(ctx, options)
+    expect(third.reached).toBe(true)
+  })
+
+  it('applies a conservative reservation buffer before dispatching under a hard cap', async () => {
+    // 500k maxTokens at deepseek-flash output pricing is ~0.56 USD raw; the
+    // 1.25 safety buffer pushes the reservation over a 0.7 cap.
+    const { ctx, session } = await mount({ budgets: { session: 0.7, daily: 100, monthly: 100 }, overLimit: 'block', warnRatio: 0.8 })
+    const result = await drain(ctx, {
+      provider: 'deepseek',
+      model: 'deepseek-flash',
+      messages: [],
+      maxTokens: 500_000,
+      sessionId: session.id,
+    })
+    expect(result.reached).toBe(false)
+    expect(failureCode(result.chunks)).toBe('BUDGET_BLOCKED')
+  })
+
   it('keeps the session log free of budget audit events on fail-closed host lines', async () => {
     const { session } = await mount({ budgets: { session: 0.1, daily: 100, monthly: 1000 }, overLimit: 'block', warnRatio: 0.8 })
     session.append('request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-flash' } }, reason: 'initial' })

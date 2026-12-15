@@ -88,7 +88,7 @@ measured 2026-10-05 · from the README's FROZEN maintenance table (npm weekly do
 
 | 方面 | 状态 |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4`（GitHub tag，2026-12-05 已适配；peer 范围 `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.2.1-0 <0.3.0 \|\| >=0.2.2-0 <0.3.0 \|\| >=0.2.3-0 <0.3.0-0`）：alpha.2 目录价已内置进价目表，未定价模型以「未定价」呈现而非虚构估算；审计门继续抑制 `budget/alert`/`budget/block` 落盘（fail-closed 会话事件词表）。已于 2026-12-05 通过双尺子 typecheck 链与完整本地门禁核验；浏览器面板项为 人工·未测即未完成（维护者人工清单）。 |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1`（`engines.dsh` `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0`；完整 peer 列表见 `docs/compatibility.md`）：alpha.2 目录价已内置进价目表，未定价模型以「未定价」呈现而非虚构估算；审计门继续抑制 `budget/alert`/`budget/block` 落盘（fail-closed 会话事件词表）。 |
 
 | 审计事件 | `0.1.2-rc.1` 之前的宿主上写入；在 `0.1.2-rc.1` 及以后抑制并记录降级原因（fail-closed 会话事件词表，无外部注册面） || Node | `^22.19.0 \|\| >=24.0.0` |
 | 界面 | Host + Web 客户端（设置页预算页签）；`/budget` 命令 |
@@ -232,6 +232,7 @@ usage: /budget [unblock session|daily|monthly | models]
 
 ## 已知限制
 
+- 在 `block`/`degrade` 模式下，`llm/stream` 门禁会在发请求前按会话/日/月上限预留一份保守的 USD 估算（UTF-8 输入上界 + `maxTokens`，缺省时用保守的 65536 token 回退，并乘 1.25 安全缓冲）；请求若与在途预留合计会越过上限，会以 `BUDGET_BLOCKED` 拒绝。预留随流结束释放，实际用量通过 `assistant/message` 结算；该缓冲使低估概率很低，但对忽略 `maxTokens` 的提供方而言估算不可能构成数学保证。
 - 聚合为进程本地：harness 重启后用量清零（日/月桶从当前会话日志视图重建）。
 - `block`/`degrade` 依赖 `llm/stream` 瀑布；无此 seam 的构建无法阻断请求（告警仍有效）。
 - 内置 DeepSeek token 价目采用官方 2026-11-13 的**峰值**价作为保守上界；空闲时段为峰值的一半，按空闲计费时可用 `config.prices` 覆盖。
@@ -253,7 +254,7 @@ pnpm pack           # 发布用 tarball
 
 ## 与其他 DSH 插件的互操作
 
-已对照 **DSH `0.2.0-rc.2`**（本 README 面向的运行时）与 2026-10-05 实测的高星插件集验证。
+已对照 **DSH `0.3.0-rc.1`**（本 README 面向的运行时）与 2026-10-05 实测的高星插件集验证。
 
 本插件**不干扰**其他插件，包括广泛安装的高星插件：
 

@@ -110,6 +110,34 @@ function blockedStream(message: string, code: string): AsyncIterable<StreamChunk
   })()
 }
 
+/** Output-token reservation fallback when a request carries no explicit maxTokens. */
+const DEFAULT_RESERVED_OUTPUT_TOKENS = 65_536
+
+/** Conservative multiplier on every in-flight estimate (pricing drift/tokenization safety). */
+const RESERVATION_SAFETY_FACTOR = 1.25
+
+/** Conservative input-token upper bound for one request (UTF-16 code units × 3 bytes + overhead). */
+function estimateRequestInputTokens(options: GenerateOptions): number {
+  let chars = 0
+  try {
+    if (typeof options.system === 'string') chars += options.system.length
+    chars += JSON.stringify(options.messages ?? []).length
+    if (options.tools !== undefined) chars += JSON.stringify(options.tools).length
+    if (options.toolHistory !== undefined) chars += JSON.stringify(options.toolHistory).length
+  } catch {
+    chars += 65_536
+  }
+  return chars * 3 + 1_024
+}
+
+/** Output tokens an in-flight request may produce (the request cap or a conservative fallback). */
+function reservedOutputTokens(options: GenerateOptions): number {
+  const value = options.maxTokens
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.ceil(value)
+    : DEFAULT_RESERVED_OUTPUT_TOKENS
+}
+
 /**
  * Whether a provider route belongs to the DeepSeek adapter line, whose
  * documented thinking switch is `reasoningEffort: 'off'`. Other routes keep
@@ -259,6 +287,34 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   let lastSession: Session | undefined
   const currentSession = (): Session | undefined => lastSession
 
+  interface BudgetReservation {
+    readonly sessionId: string
+    readonly estimatedUsd: number
+    released: boolean
+  }
+  const reservationsBySession = new Map<string, BudgetReservation[]>()
+  let totalReservedUsd = 0
+  const reservedForSession = (sessionId: string): number =>
+    (reservationsBySession.get(sessionId) ?? []).reduce((sum, item) => sum + item.estimatedUsd, 0)
+  const releaseReservation = (reservation: BudgetReservation): void => {
+    if (reservation.released) return
+    reservation.released = true
+    totalReservedUsd = Math.max(0, totalReservedUsd - reservation.estimatedUsd)
+    const list = reservationsBySession.get(reservation.sessionId)
+    if (list === undefined) return
+    const next = list.filter(item => item !== reservation)
+    if (next.length === 0) reservationsBySession.delete(reservation.sessionId)
+    else reservationsBySession.set(reservation.sessionId, next)
+  }
+  const reserveBudget = (sessionId: string, estimatedUsd: number): BudgetReservation => {
+    const reservation: BudgetReservation = { sessionId, estimatedUsd, released: false }
+    const list = reservationsBySession.get(sessionId) ?? []
+    list.push(reservation)
+    reservationsBySession.set(sessionId, list)
+    totalReservedUsd += estimatedUsd
+    return reservation
+  }
+
   ctx.on('session/event', (session: Session, event: SessionEvent) => {
     try {
       lastSession = session
@@ -299,11 +355,14 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
 
   // The blocking seam: when a scope is blocked the model stream is
   // short-circuited with a corrective error finish instead of reaching the
-  // provider. Pass-through paths always call next().
+  // provider. Before dispatch, a conservative USD reservation is held against
+  // every capped scope so parallel in-flight streams cannot collectively pass
+  // the check and then overshoot the hard cap; the reservation is released
+  // when the stream ends and the actual usage lands via assistant/message.
+  // Pass-through paths always call next().
   const llm = ctx.get('llm')
   if (llm !== undefined) {
     ctx.on('llm/stream', function (options: GenerateOptions, next) {
-      if (rewritten.has(options)) return next()
       const session = currentSession()
       // The loop stamps the owning session on the request; hand-built
       // one-shots fall back to the latest observed session (empty = no
@@ -312,9 +371,32 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         ? String(options.sessionId)
         : session === undefined ? '' : String(session.id)
       const blocked = aggregator.blockedScopesFor(sessionId)
+      const enforceReservation = resolved.overLimit === 'block' || resolved.overLimit === 'degrade'
+      const estimatedUsd = enforceReservation
+        ? aggregator.estimateRequestCostUsd(
+          options.provider,
+          options.model,
+          estimateRequestInputTokens(options),
+          reservedOutputTokens(options),
+        ) * RESERVATION_SAFETY_FACTOR
+        : 0
+      if (blocked.length === 0 && enforceReservation && estimatedUsd > 0) {
+        const scopes: Array<{ scope: 'session' | 'daily' | 'monthly'; cap: number | null; used: number }> = [
+          { scope: 'session', cap: effectiveCap(settings, resolved, 'session'), used: aggregator.sessionUsage(sessionId).costUsd + reservedForSession(sessionId) },
+          { scope: 'daily', cap: effectiveCap(settings, resolved, 'daily'), used: aggregator.todayUsage().costUsd + totalReservedUsd },
+          { scope: 'monthly', cap: effectiveCap(settings, resolved, 'monthly'), used: aggregator.monthUsage().costUsd + totalReservedUsd },
+        ]
+        const exceeded = scopes.filter(entry => entry.cap !== null && entry.cap > 0 && entry.used + estimatedUsd > entry.cap)
+        if (exceeded.length > 0) {
+          const capText = exceeded.map(entry => `${entry.scope} (${entry.used.toFixed(4)} used + ${estimatedUsd.toFixed(4)} reserved / ${entry.cap} USD)`).join(', ')
+          const guidance = `budget reservation blocked for ${capText}: in-flight requests already reserve the remaining budget; retry after they settle or ask the user to lift/raise the cap.`
+          logger.warn(`blocking llm stream: ${guidance}`)
+          return blockedStream(guidance, 'BUDGET_BLOCKED')
+        }
+      }
       if (blocked.length === 0) {
         const warn = warnThresholdReached(resolved, aggregator, sessionId)
-        if (resolved.degradeThinking && warn && isDeepSeekRoute(options.provider) && options.reasoningEffort !== 'off') {
+        if (!rewritten.has(options) && resolved.degradeThinking && warn && isDeepSeekRoute(options.provider) && options.reasoningEffort !== 'off') {
           if (!thinkingDegradeLogged) {
             thinkingDegradeLogged = true
             logger.warn('budget warn: thinking disabled (reasoningEffort=off) to slow spending before the hard budget block')
@@ -335,7 +417,16 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         } else if (!warn) {
           thinkingDegradeLogged = false
         }
-        return next()
+        const inner = next()
+        if (!enforceReservation || estimatedUsd <= 0) return inner
+        const reservation = reserveBudget(sessionId, estimatedUsd)
+        return (async function* (): AsyncGenerator<StreamChunk> {
+          try {
+            yield* inner
+          } finally {
+            releaseReservation(reservation)
+          }
+        })()
       }
       const caps = blocked.map(scope => {
         const cap = effectiveCap(settings, resolved, scope)
