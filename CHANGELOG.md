@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.35] - 2026-12-15
+
+### Fixed
+
+- Docs: sync the reservation exposure, conservative price ceiling, tool-billing exclusions, and missing-reasoning-token limits in the Spanish, Hindi, and Portuguese READMEs to match the Chinese/English editions. No code/API change.
+
 ## [0.4.34] - 2026-12-15
 
 ### Fixed
