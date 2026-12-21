@@ -1,3 +1,5 @@
+> **状态：合并收口（Merge）** — 预算限额策略已规划并入 dsh-permission-rules（落实三层只读防绕过），独立仓库停止新功能迭代。
+
 <div align="center">
 
 <img src="docs/assets/dsh-budget-hero-real.png" width="100%" alt="Real screenshot: the dsh-budget tab in DeepSeek Harness Settings — session, daily and monthly budget scopes with metered cost, tokens and CO2e, the 30-day usage curve, per-model usage and latency, and the USD cap editors">
