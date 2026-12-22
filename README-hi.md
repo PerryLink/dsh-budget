@@ -39,6 +39,10 @@ dsh plugin --profile <name> add dsh-budget
 
 <!-- star-cta -->
 
+<!-- automd:npm-downloads -->
+> npm कुल डाउनलोड: **26,329** (2026-08-16 से 2026-12-21, [आधिकारिक API](https://api.npmjs.org/downloads/point/2026-08-16:2026-12-21/dsh-budget); npm आधिकारिक गणना, CI/मिरर/बॉट सहित)
+<!-- /automd:npm-downloads -->
+
 ## इंस्टॉल और अनइंस्टॉल
 
 ![dsh-budget का असली टर्मिनल रन](docs/assets/dsh-budget-demo.gif)

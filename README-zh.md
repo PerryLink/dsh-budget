@@ -41,6 +41,10 @@ dsh plugin --profile <name> add dsh-budget
 
 <!-- star-cta -->
 
+<!-- automd:npm-downloads -->
+> npm 累计下载量：**26,329**（2026-08-16 至 2026-12-21，[官方 API 核验](https://api.npmjs.org/downloads/point/2026-08-16:2026-12-21/dsh-budget)；npm 官方口径，含 CI/镜像/爬虫）
+<!-- /automd:npm-downloads -->
+
 ## What is dsh-budget?
 
 DeepSeek Harness 的成本治理：预算、碳足迹与延迟，一个面板全览。

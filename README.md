@@ -37,6 +37,10 @@ dsh plugin --profile <name> add dsh-budget
 
 <sub>Community plugin, not affiliated with DeepSeek. Canonical repository: <https://github.com/PerryLink/dsh-budget> (Gitee is a mirror).</sub>
 
+<!-- automd:npm-downloads -->
+> npm 累计下载量：**26,329**（2026-08-16 至 2026-12-21，[官方 API 核验](https://api.npmjs.org/downloads/point/2026-08-16:2026-12-21/dsh-budget)；npm 官方口径，含 CI/镜像/爬虫）
+<!-- /automd:npm-downloads -->
+
 ## Install & uninstall
 
 - **git channel** (latest `main`): `dsh plugin --profile web add github:PerryLink/dsh-budget` — the `prepare` script builds with production dependencies only.
