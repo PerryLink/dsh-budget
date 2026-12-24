@@ -11,7 +11,7 @@
 
 *Saiba quanto cada sessão custa — antes que custe a você.*
 
-Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.4` (2026-12-18).
+Última verificação: DeepSeek Harness `dsh-v0.4.0-alpha.1` (2026-12-24).
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-budget)
@@ -103,7 +103,7 @@ measured 2026-10-05 · from the README's FROZEN maintenance table (npm weekly do
 
 | Superfície | Status |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4` (`engines.dsh` `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0`; lista completa de peers em `docs/compatibility.md`): os preços do catálogo alpha.2 estão embutidos na tabela e modelos desconhecidos aparecem como sem preço em vez de estimativa inventada; a porta de auditoria continua suprimindo `budget/alert`/`budget/block`. |
+| Harness | DeepSeek Harness `dsh-v0.4.0-alpha.1` (`engines.dsh` `>=0.4.0-alpha.1 <0.2.0 \|\| >=0.4.0-alpha.1 <0.2.0 \|\| >=0.4.0-alpha.1 <0.2.0 \|\| >=0.4.0-alpha.1 <0.2.0 \|\| >=0.4.0-alpha.1 <0.5.0-0 \|\| >=0.4.0-alpha.1 <0.5.0-0 \|\| >=0.4.0-alpha.1 <0.5.0-0 \|\| >=0.4.0-alpha.1 <0.5.0-0`; lista completa de peers em `docs/compatibility.md`): os preços do catálogo alpha.2 estão embutidos na tabela e modelos desconhecidos aparecem como sem preço em vez de estimativa inventada; a porta de auditoria continua suprimindo `budget/alert`/`budget/block`. |
 | Eventos de auditoria | Gravados em harness anteriores a `0.1.2-rc.1`; suprimidos com uma razão de degradação registrada em `0.1.2-rc.1` e posteriores (vocabulário de eventos de sessão fail-closed, sem superfície de registro externa) |
 | Node | `^22.19.0 \|\| >=24.0.0` |
 | Superfícies | Host + cliente Web (aba Budget em Settings); comando `/budget` |
@@ -254,7 +254,7 @@ pnpm pack           # o tarball publicado
 
 ## Interoperabilidade com outros plugins do DSH
 
-Verificado contra **DSH `0.3.0-rc.4`** (o runtime para o qual este README é publicado) e o conjunto de plugins com mais estrelas pesquisado em 2026-10-05.
+Verificado contra **DSH `0.4.0-alpha.1`** (o runtime para o qual este README é publicado) e o conjunto de plugins com mais estrelas pesquisado em 2026-10-05.
 
 Este plugin **não interfere** em outros plugins, incluindo os de mais estrelas:
 
