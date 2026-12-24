@@ -61,11 +61,11 @@ export async function apply(ctx: ClientContext): Promise<void> {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-budget: dictionaries')
   ctx.effect(() => installBudgetStyles(), 'dsh-budget: stylesheet')
 
-  // $mount registers the 'remote.budget' namespace service and owns its
+  // $mount registers the 'remote:budget' namespace service and owns its
   // removal for this fiber's lifetime.
   await ctx.remote.$mount(BUDGET_REMOTE)
 
-  ctx.inject(['remote.budget'], (scope) => {
+  ctx.inject(['remote:budget'], (scope) => {
     const t = scope.locale.bind(NS)
     const unwrap = <T,>(result: RemoteResult<T>, method: string): T => {
       if (!result.ok) {
