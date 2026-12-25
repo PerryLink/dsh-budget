@@ -103,7 +103,7 @@ measured 2026-10-05 · from the README's FROZEN maintenance table (npm weekly do
 
 | Superficie | Estado |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4` (`engines.dsh` `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0`; lista completa de peers en `docs/compatibility.md`): los precios del catálogo alpha.2 están integrados en la tabla y los modelos desconocidos se muestran como sin precio en lugar de una estimación inventada; la compuerta de auditoría sigue suprimiendo las entradas `budget/alert`/`budget/block`. |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4` (`engines.dsh` `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.5.0-0 \|\| >=0.2.1-0 <0.5.0-0 \|\| >=0.2.2-0 <0.5.0-0 \|\| >=0.2.3-0 <0.5.0-0`; lista completa de peers en `docs/compatibility.md`): los precios del catálogo alpha.2 están integrados en la tabla y los modelos desconocidos se muestran como sin precio en lugar de una estimación inventada; la compuerta de auditoría sigue suprimiendo las entradas `budget/alert`/`budget/block`. |
 | Eventos de auditoría | Se escriben en harness anteriores a `0.1.2-rc.1`; se suprimen con una razón de degradación registrada en `0.1.2-rc.1` y posteriores (vocabulario de eventos de sesión fail-closed, sin superficie de registro externa) |
 | Node | `^22.19.0 \|\| >=24.0.0` |
 | Superficies | Host + cliente Web (pestaña Budget en Settings); comando `/budget` |

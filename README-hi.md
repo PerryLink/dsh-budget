@@ -103,7 +103,7 @@ measured 2026-10-05 · from the README's FROZEN maintenance table (npm weekly do
 
 | सतह | स्थिति |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4` (`engines.dsh` `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0`; पूरी peer सूची `docs/compatibility.md` में): alpha.2 कैटलॉग मूल्य price table में शामिल हैं और अज्ञात मॉडल अनुमान के बजाय unpriced दिखते हैं; audit gate `budget/alert`/`budget/block` appends दबाता रहता है। |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4` (`engines.dsh` `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.5.0-0 \|\| >=0.2.1-0 <0.5.0-0 \|\| >=0.2.2-0 <0.5.0-0 \|\| >=0.2.3-0 <0.5.0-0`; पूरी peer सूची `docs/compatibility.md` में): alpha.2 कैटलॉग मूल्य price table में शामिल हैं और अज्ञात मॉडल अनुमान के बजाय unpriced दिखते हैं; audit gate `budget/alert`/`budget/block` appends दबाता रहता है। |
 | ऑडिट इवेंट | `0.1.2-rc.1` से पहले के harness पर लिखे जाते हैं; `0.1.2-rc.1` और बाद में दबाए जाते हैं और डिग्रेडेशन कारण लॉग होता है (fail-closed सत्र इवेंट शब्दावली, कोई बाहरी पंजीकरण सतह नहीं) |
 | Node | `^22.19.0 \|\| >=24.0.0` |
 | सतहें | Host + वेब क्लाइंट (Settings में Budget टैब); `/budget` कमांड |
