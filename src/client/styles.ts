@@ -24,6 +24,7 @@ export function installBudgetStyles(): () => void {
 
 /** The budget stylesheet, scoped and token-driven. */
 const BUDGET_CSS = `
+[data-dsh-budget].dbud-section,
 [data-dsh-budget] .dbud-section {
   display: flex;
   flex-direction: column;

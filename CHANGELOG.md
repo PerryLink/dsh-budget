@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Settings tab: fix the root `[data-dsh-budget].dbud-section` layout. The scoped rule only matched descendants, so the root's flex column gap never applied.
+- Package: declare and ship `icon.svg` (`icon` + `files`) so the plugin icon is wired into package metadata.
+
 ## [0.4.40] - 2026-12-24
 
 - Compatibility: align with DeepSeek Harness 0.4.0-alpha.1 (`dsh-v0.4.0-alpha.1`); refresh devDependencies/toolchain pins, append-only peer/engines clauses, and the five-language README verification stamps.
