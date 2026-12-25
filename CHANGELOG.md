@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.41] - 2026-12-25
 
 - Settings tab: fix the root `[data-dsh-budget].dbud-section` layout. The scoped rule only matched descendants, so the root's flex column gap never applied.
 - Package: declare and ship `icon.svg` (`icon` + `files`) so the plugin icon is wired into package metadata.
